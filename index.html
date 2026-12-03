@@ -789,13 +789,11 @@
       const raw = String(dtStr).trim();
       if (!raw) return new Date(NaN);
 
-      // Se já tem fuso explícito (ex: Z, +00:00, -03:00), o JS converte corretamente para o fuso local do navegador
       if (/([zZ]|[+-]\d{2}:?\d{2})$/.test(raw)) {
         const normalizada = raw.includes('T') ? raw : raw.replace(' ', 'T');
         return new Date(normalizada);
       }
 
-      // Se vier como "YYYY-MM-DD HH:mm:ss.sss" ou "YYYY-MM-DDTHH:mm" sem fuso, interpreta como hora local
       const matchLocal = raw.match(/^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})(?::(\d{2}))?(?:\.\d+)?$/);
       if (matchLocal) {
         const [, ano, mes, dia, hora, min, seg = '0'] = matchLocal;
@@ -919,9 +917,10 @@
 
     // --- LINK E VISÃO DO CLIENTE VIA WHATSAPP (SEMPRE URL REAL + DADOS DA PLANILHA) ---
     function getBaseUrlApp() {
-      // Sempre retorna a URL pública publicada no GitHub Pages para que o celular do cliente
-      // nunca abra endereço local (localhost / 127.0.0.1 / arquivo local)
-      return GITHUB_PAGES_URL;
+      const host = String(window.location.hostname || '').toLowerCase();
+      const isLocal = !host || host === 'localhost' || host === '127.0.0.1' || window.location.protocol === 'file:';
+      if (isLocal) return GITHUB_PAGES_URL;
+      return `${window.location.origin}${window.location.pathname}`;
     }
 
     function gerarLinkClienteTicket(tk) {
@@ -959,7 +958,15 @@
     function lerDadosClienteDaUrl() {
       try {
         const params = new URLSearchParams(window.location.search);
-        const rawParam = params.get('clienteTicket');
+        let rawParam = params.get('clienteTicket');
+
+        // Caso o link venha colado no hash (#clienteTicket=...) ou como texto após ?
+        if (!rawParam && window.location.hash) {
+          const hashStr = window.location.hash.replace(/^#/, '');
+          const hashParams = new URLSearchParams(hashStr.startsWith('?') ? hashStr.slice(1) : hashStr);
+          rawParam = hashParams.get('clienteTicket');
+        }
+
         if (rawParam) {
           const binStr = atob(decodeURIComponent(rawParam));
           const bytes = new Uint8Array(binStr.length);
@@ -968,14 +975,14 @@
           return JSON.parse(jsonStr);
         }
 
-        // Suporte opcional caso seja aberto com ?ticketId=...&placa=...
         const ticketIdParam = params.get('ticketId');
-        if (ticketIdParam) {
+        const placaParam = params.get('placa');
+        if (ticketIdParam || placaParam) {
           return {
             est: params.get('est') || state.config.nomeEstacionamento,
             apiUrl: params.get('apiUrl') || state.config.apiUrl || '',
-            id: ticketIdParam,
-            placa: params.get('placa') || '',
+            id: ticketIdParam || '',
+            placa: (placaParam || '').toUpperCase(),
             modelo: params.get('modelo') || 'Veículo',
             vaga: params.get('vaga') || '',
             entrada: params.get('entrada') || agoraDateTimeLocal(),
@@ -1006,7 +1013,8 @@
         const listaPatio = Array.isArray(json.dados.patio) ? json.dados.patio : [];
         const tkPlanilha = listaPatio.find(t =>
           (dadosClienteLink.id && String(t.id) === String(dadosClienteLink.id)) ||
-          (dadosClienteLink.placa && String(t.placa || '').toUpperCase() === String(dadosClienteLink.placa || '').toUpperCase() && t.status === 'no_patio')
+          (dadosClienteLink.placa && String(t.placa || '').toUpperCase() === String(dadosClienteLink.placa || '').toUpperCase() && t.status === 'no_patio') ||
+          (dadosClienteLink.placa && String(t.placa || '').toUpperCase() === String(dadosClienteLink.placa || '').toUpperCase())
         );
 
         if (json.dados.config && json.dados.config.nomeEstacionamento) {
