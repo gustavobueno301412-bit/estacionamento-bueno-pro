@@ -882,82 +882,83 @@
       localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
     }
 
-    // --- LINK E VISÃO DO CLIENTE VIA WHATSAPP (SEMPRE URL REAL + DADOS DA PLANILHA) ---
+    // --- LINK E VISÃO DO CLIENTE VIA WHATSAPP (URL FIXA DO GITHUB + VALOR DO TICKET) ---
     function getBaseUrlApp() {
       const host = String(window.location.hostname || '').toLowerCase();
-      const isLocal = !host || host === 'localhost' || host === '127.0.0.1' || window.location.protocol === 'file:';
-      if (isLocal) return GITHUB_PAGES_URL;
-      return `${window.location.origin}${window.location.pathname}`;
+      if (host.includes('github.io') || host === 'gustavobueno301412-bit.github.io') {
+        return GITHUB_PAGES_URL;
+      }
+      return GITHUB_PAGES_URL;
+    }
+
+    function registrarTicketNoEstado(tk) {
+      if (!tk || !tk.id) return;
+      const idx = state.patio.findIndex(t => String(t.id) === String(tk.id));
+      if (idx >= 0) {
+        state.patio[idx] = { ...state.patio[idx], ...tk };
+      } else {
+        state.patio.unshift({ ...tk });
+      }
+      salvarLocal();
     }
 
     function gerarLinkClienteTicket(tk) {
-      const tarifa = state.tarifas.find(t => t.id === tk.tarifaId) || {
-        nome: 'Padrão', modo: 'hora', valorBase: 0, valorAdicional: 0, tolerancia: 0
-      };
-      const payload = {
-        est: state.config.nomeEstacionamento,
-        apiUrl: state.config.apiUrl || '',
-        id: tk.id,
-        placa: tk.placa,
-        modelo: tk.modelo,
-        vaga: tk.vaga || '',
-        entrada: tk.entrada,
-        saida: tk.saida || '',
-        status: tk.status,
-        pagamento: tk.pagamento || 'PIX',
-        valorCobrado: Number(tk.valorCobrado || 0),
-        tarifa: {
-          nome: tarifa.nome,
-          modo: tarifa.modo,
-          valorBase: Number(tarifa.valorBase || 0),
-          valorAdicional: Number(tarifa.valorAdicional || 0),
-          tolerancia: Number(tarifa.tolerancia || 0)
-        }
-      };
-      const jsonStr = JSON.stringify(payload);
-      const bytes = new TextEncoder().encode(jsonStr);
-      let binStr = '';
-      bytes.forEach(b => { binStr += String.fromCharCode(b); });
-      const encoded = encodeURIComponent(btoa(binStr));
-      return `${getBaseUrlApp()}?clienteTicket=${encoded}&t=${Date.now()}`;
+      registrarTicketNoEstado(tk);
+      const codTicket = encodeURIComponent(String(tk.id || '').trim());
+      return `${GITHUB_PAGES_URL}?ticket=${codTicket}&v=${Date.now()}#ticket=${codTicket}`;
     }
 
     function lerDadosClienteDaUrl() {
       try {
         const params = new URLSearchParams(window.location.search);
-        let rawParam = params.get('clienteTicket');
+        const hashRaw = String(window.location.hash || '').replace(/^#/, '');
+        const hashParams = new URLSearchParams(hashRaw.startsWith('?') ? hashRaw.slice(1) : hashRaw);
 
-        if (!rawParam && window.location.hash) {
-          const hashStr = window.location.hash.replace(/^#/, '');
-          const hashParams = new URLSearchParams(hashStr.startsWith('?') ? hashStr.slice(1) : hashStr);
-          rawParam = hashParams.get('clienteTicket');
+        const ticketIdParam = (
+          params.get('ticket') ||
+          params.get('ticketId') ||
+          hashParams.get('ticket') ||
+          hashParams.get('ticketId') ||
+          ''
+        ).trim();
+
+        const placaParam = (params.get('placa') || hashParams.get('placa') || '').trim().toUpperCase();
+
+        if (ticketIdParam || placaParam) {
+          const ticketRegistrado = state.patio.find(t =>
+            (ticketIdParam && String(t.id || '').toUpperCase() === ticketIdParam.toUpperCase()) ||
+            (placaParam && String(t.placa || '').toUpperCase() === placaParam)
+          );
+
+          const tarifaRegistrada = ticketRegistrado
+            ? state.tarifas.find(tr => tr.id === ticketRegistrado.tarifaId) || null
+            : null;
+
+          return {
+            est: state.config.nomeEstacionamento || 'Estacionamento',
+            apiUrl: state.config.apiUrl || '',
+            id: ticketRegistrado?.id || ticketIdParam,
+            placa: ticketRegistrado?.placa || placaParam,
+            modelo: ticketRegistrado?.modelo || '',
+            vaga: ticketRegistrado?.vaga || '',
+            entrada: ticketRegistrado?.entrada || '',
+            saida: ticketRegistrado?.saida || '',
+            status: ticketRegistrado?.status || 'no_patio',
+            pagamento: ticketRegistrado?.pagamento || 'PIX',
+            valorCobrado: Number(ticketRegistrado?.valorCobrado || 0),
+            tarifa: tarifaRegistrada
+          };
         }
 
+        const rawParam = params.get('clienteTicket') || hashParams.get('clienteTicket');
         if (rawParam) {
           const binStr = atob(decodeURIComponent(rawParam));
           const bytes = new Uint8Array(binStr.length);
           for (let i = 0; i < binStr.length; i++) bytes[i] = binStr.charCodeAt(i);
           const jsonStr = new TextDecoder().decode(bytes);
-          return JSON.parse(jsonStr);
-        }
-
-        const ticketIdParam = params.get('ticketId');
-        const placaParam = params.get('placa');
-        if (ticketIdParam || placaParam) {
-          return {
-            est: params.get('est') || state.config.nomeEstacionamento,
-            apiUrl: params.get('apiUrl') || state.config.apiUrl || '',
-            id: ticketIdParam || '',
-            placa: (placaParam || '').toUpperCase(),
-            modelo: params.get('modelo') || '',
-            vaga: params.get('vaga') || '',
-            entrada: params.get('entrada') || '',
-            saida: '',
-            status: 'no_patio',
-            pagamento: 'PIX',
-            valorCobrado: 0,
-            tarifa: null
-          };
+          const dec = JSON.parse(jsonStr);
+          if (dec && dec.id) registrarTicketNoEstado(dec);
+          return dec;
         }
 
         return null;
@@ -966,8 +967,20 @@
       }
     }
 
+    function aplicarModoClienteNaTela() {
+      if (!dadosClienteLink) return;
+      const appOp = document.getElementById('appOperador');
+      const hdrOp = document.getElementById('headerActionsOperador');
+      const box = document.getElementById('visaoClienteContainer');
+      if (appOp) appOp.style.display = 'none';
+      if (hdrOp) hdrOp.style.display = 'none';
+      if (box) box.style.display = 'block';
+    }
+
     async function atualizarDadosClientePelaPlanilha() {
       if (!dadosClienteLink) return;
+      aplicarModoClienteNaTela();
+
       const apiUrlCliente = dadosClienteLink.apiUrl || state.config.apiUrl || '';
       if (!apiUrlCliente) return;
 
@@ -979,13 +992,14 @@
 
         const listaPatio = Array.isArray(json.dados.patio) ? json.dados.patio : [];
         const tkPlanilha = listaPatio.find(t =>
-          (dadosClienteLink.id && String(t.id) === String(dadosClienteLink.id)) ||
+          (dadosClienteLink.id && String(t.id || '').toUpperCase() === String(dadosClienteLink.id || '').toUpperCase()) ||
           (dadosClienteLink.placa && String(t.placa || '').toUpperCase() === String(dadosClienteLink.placa || '').toUpperCase() && t.status === 'no_patio') ||
           (dadosClienteLink.placa && String(t.placa || '').toUpperCase() === String(dadosClienteLink.placa || '').toUpperCase())
         );
 
         if (json.dados.config && json.dados.config.nomeEstacionamento) {
           dadosClienteLink.est = json.dados.config.nomeEstacionamento;
+          state.config.nomeEstacionamento = json.dados.config.nomeEstacionamento;
         }
 
         if (tkPlanilha) {
@@ -1005,6 +1019,20 @@
             valorCobrado: Number(tkPlanilha.valorCobrado ?? dadosClienteLink.valorCobrado ?? 0),
             tarifa: tarifaEncontrada || dadosClienteLink.tarifa
           };
+
+          registrarTicketNoEstado({
+            id: dadosClienteLink.id,
+            placa: dadosClienteLink.placa,
+            modelo: dadosClienteLink.modelo,
+            tarifaId: tarifaEncontrada?.id || '',
+            vaga: dadosClienteLink.vaga,
+            entrada: dadosClienteLink.entrada,
+            saida: dadosClienteLink.saida,
+            status: dadosClienteLink.status,
+            pagamento: dadosClienteLink.pagamento,
+            valorCobrado: dadosClienteLink.valorCobrado
+          });
+
           renderVisaoCliente();
         }
       } catch {}
@@ -1039,10 +1067,8 @@
 
     function renderVisaoCliente() {
       if (!dadosClienteLink) return;
-      document.getElementById('appOperador').style.display = 'none';
-      document.getElementById('headerActionsOperador').style.display = 'none';
+      aplicarModoClienteNaTela();
       const box = document.getElementById('visaoClienteContainer');
-      box.style.display = 'block';
 
       if (dadosClienteLink.est) {
         document.getElementById('nomeEstacionamento').textContent = dadosClienteLink.est;
@@ -2175,6 +2201,7 @@
     }
 
     if (dadosClienteLink) {
+      aplicarModoClienteNaTela();
       renderVisaoCliente();
       atualizarDadosClientePelaPlanilha();
     } else {
