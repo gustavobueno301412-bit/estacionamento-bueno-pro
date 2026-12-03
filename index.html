@@ -1,0 +1,1873 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>🅿️ Estacionamento — Rotativo, Mensalistas, Caixa & API</title>
+  <style>
+    :root {
+      --bg: #f1f5f9;
+      --surface: #ffffff;
+      --surface-alt: #f8fafc;
+      --text: #0f172a;
+      --muted: #64748b;
+      --border: #e2e8f0;
+      --primary: #1d4ed8;
+      --primary-dark: #1e40af;
+      --primary-soft: #dbeafe;
+      --accent: #0f766e;
+      --accent-soft: #ccfbf1;
+      --success: #16a34a;
+      --success-soft: #dcfce7;
+      --warning: #d97706;
+      --warning-soft: #fef3c7;
+      --danger: #dc2626;
+      --danger-soft: #fee2e2;
+      --radius: 14px;
+      --radius-sm: 9px;
+      --shadow: 0 4px 16px rgba(15, 23, 42, 0.06);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.45;
+      padding-bottom: 70px;
+    }
+
+    header {
+      background: linear-gradient(135deg, #1e3a8a 0%, #1d4ed8 55%, #0f766e 100%);
+      color: #fff;
+      padding: 16px;
+      box-shadow: var(--shadow);
+      position: sticky;
+      top: 0;
+      z-index: 30;
+    }
+
+    .header-inner {
+      max-width: 1260px;
+      margin: 0 auto;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .brand { display: flex; align-items: center; gap: 12px; }
+
+    .brand-badge {
+      width: 46px;
+      height: 46px;
+      border-radius: 12px;
+      background: rgba(255, 255, 255, 0.18);
+      display: grid;
+      place-items: center;
+      font-size: 24px;
+    }
+
+    .brand h1 { font-size: 1.15rem; font-weight: 800; }
+    .brand p { font-size: 0.8rem; opacity: 0.92; }
+
+    .header-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .kpi-pill {
+      background: rgba(255, 255, 255, 0.16);
+      border: 1px solid rgba(255, 255, 255, 0.28);
+      padding: 6px 11px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 700;
+    }
+
+    .container {
+      max-width: 1260px;
+      margin: 18px auto 0;
+      padding: 0 14px;
+    }
+
+    .nav-tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      background: var(--surface);
+      padding: 8px;
+      border-radius: var(--radius);
+      border: 1px solid var(--border);
+      box-shadow: var(--shadow);
+      margin-bottom: 18px;
+    }
+
+    .tab-btn {
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      font-weight: 700;
+      font-size: 0.85rem;
+      padding: 9px 14px;
+      border-radius: var(--radius-sm);
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .tab-btn.active {
+      background: var(--primary-soft);
+      color: var(--primary-dark);
+    }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+      gap: 16px;
+    }
+
+    .grid-3 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+      gap: 14px;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px;
+      box-shadow: var(--shadow);
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .card-title {
+      font-size: 1rem;
+      font-weight: 800;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .muted { color: var(--muted); font-size: 0.84rem; }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: 0.74rem;
+      font-weight: 800;
+    }
+
+    .badge-open { background: var(--success-soft); color: #166534; }
+    .badge-closed { background: var(--danger-soft); color: #991b1b; }
+    .badge-info { background: var(--primary-soft); color: #1e40af; }
+    .badge-warn { background: var(--warning-soft); color: #92400e; }
+
+    .placa-tag {
+      display: inline-block;
+      font-family: monospace;
+      font-weight: 800;
+      font-size: 0.92rem;
+      letter-spacing: 1px;
+      background: #f8fafc;
+      border: 2px solid #1e293b;
+      border-top: 5px solid #1d4ed8;
+      border-radius: 5px;
+      padding: 2px 8px;
+      color: #0f172a;
+    }
+
+    .cronometro-live {
+      font-family: monospace;
+      font-weight: 800;
+      letter-spacing: 0.5px;
+    }
+
+    .form-row {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 10px;
+    }
+
+    label {
+      display: block;
+      font-size: 0.76rem;
+      font-weight: 700;
+      color: var(--muted);
+      margin-bottom: 4px;
+    }
+
+    input, select, textarea {
+      width: 100%;
+      padding: 8px 10px;
+      border-radius: var(--radius-sm);
+      border: 1px solid #cbd5e1;
+      font-size: 0.88rem;
+      font-family: inherit;
+      background: var(--surface);
+      color: var(--text);
+    }
+
+    input:focus, select:focus, textarea:focus {
+      outline: none;
+      border-color: var(--primary);
+    }
+
+    .btn {
+      border: none;
+      border-radius: var(--radius-sm);
+      padding: 8px 13px;
+      font-size: 0.84rem;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: opacity 0.15s ease, transform 0.1s ease;
+    }
+
+    .btn:active { transform: scale(0.98); }
+    .btn:hover { opacity: 0.92; }
+
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-accent { background: var(--accent); color: #fff; }
+    .btn-success { background: var(--success); color: #fff; }
+    .btn-whatsapp { background: #15803d; color: #fff; }
+    .btn-warning { background: var(--warning); color: #fff; }
+    .btn-danger { background: var(--danger); color: #fff; }
+    .btn-outline { background: var(--surface-alt); color: var(--text); border: 1px solid var(--border); }
+    .btn-ghost { background: rgba(255, 255, 255, 0.16); color: #fff; border: 1px solid rgba(255, 255, 255, 0.32); }
+    .btn-sm { padding: 5px 9px; font-size: 0.78rem; }
+
+    .veiculo-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      max-height: 460px;
+      overflow-y: auto;
+    }
+
+    .veiculo-item {
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 10px 12px;
+      background: var(--surface-alt);
+      cursor: pointer;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .veiculo-item.selected {
+      border-color: var(--primary);
+      background: var(--primary-soft);
+    }
+
+    .extrato-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.84rem;
+    }
+
+    .extrato-table th, .extrato-table td {
+      padding: 8px 6px;
+      border-bottom: 1px solid var(--border);
+      text-align: left;
+    }
+
+    .extrato-table th {
+      color: var(--muted);
+      font-size: 0.74rem;
+      text-transform: uppercase;
+    }
+
+    .total-box {
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .total-line {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.88rem;
+    }
+
+    .total-final {
+      font-size: 1.06rem;
+      font-weight: 800;
+      color: var(--primary-dark);
+      border-top: 1px dashed #cbd5e1;
+      padding-top: 6px;
+      margin-top: 2px;
+    }
+
+    .list-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      padding: 9px 0;
+      border-bottom: 1px solid var(--border);
+      flex-wrap: wrap;
+    }
+
+    .list-row:last-child { border-bottom: none; }
+
+    .actions-inline {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+
+    .bar-chart { display: flex; flex-direction: column; gap: 10px; }
+    .bar-row { display: flex; flex-direction: column; gap: 4px; }
+    .bar-label { display: flex; justify-content: space-between; font-size: 0.82rem; font-weight: 700; }
+    .bar-track {
+      height: 12px;
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      overflow: hidden;
+    }
+    .bar-fill {
+      height: 100%;
+      background: linear-gradient(90deg, var(--primary), var(--accent));
+      border-radius: 999px;
+      transition: width 0.25s ease;
+    }
+    .bar-fill.expense { background: linear-gradient(90deg, #dc2626, #f59e0b); }
+
+    .toast {
+      position: fixed;
+      bottom: 18px;
+      right: 18px;
+      background: #0f172a;
+      color: #fff;
+      padding: 11px 15px;
+      border-radius: var(--radius-sm);
+      font-size: 0.84rem;
+      font-weight: 700;
+      opacity: 0;
+      transform: translateY(10px);
+      transition: all 0.2s ease;
+      pointer-events: none;
+      z-index: 60;
+    }
+
+    .toast.show { opacity: 1; transform: translateY(0); }
+
+    @media print {
+      header, .nav-tabs, .no-print, .toast { display: none !important; }
+      body { background: #fff; padding: 0; }
+      .card { box-shadow: none; border: 1px solid #ccc; }
+    }
+  </style>
+</head>
+<body>
+
+  <header>
+    <div class="header-inner">
+      <div class="brand">
+        <div class="brand-badge">🅿️</div>
+        <div>
+          <h1 id="nomeEstacionamento">Estacionamento Central Park</h1>
+          <p id="statusApiHeader">Modo Local • Configure a URL da API na aba Config & API</p>
+        </div>
+      </div>
+
+      <div class="header-actions">
+        <div id="headerKpis" style="display:flex; gap:6px; flex-wrap:wrap;"></div>
+        <button id="btnSom" class="btn btn-ghost btn-sm" onclick="toggleSom()">🔊 Som Ligado</button>
+        <button class="btn btn-ghost btn-sm" onclick="sincronizarPlanilha(true)">🔄 Sincronizar</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <nav class="nav-tabs" aria-label="Navegação principal">
+      <button class="tab-btn active" data-tab="patio" onclick="switchTab('patio')">🚗 Pátio & Rotativo</button>
+      <button class="tab-btn" data-tab="mensalistas" onclick="switchTab('mensalistas')">🪪 Mensalistas (CRUD)</button>
+      <button class="tab-btn" data-tab="dashboard" onclick="switchTab('dashboard')">📊 Dashboard & Vagas</button>
+      <button class="tab-btn" data-tab="financeiro" onclick="switchTab('financeiro')">💵 Financeiro & Caixa</button>
+      <button class="tab-btn" data-tab="tarifas" onclick="switchTab('tarifas')">🏷️ Tarifas & Regras (CRUD)</button>
+      <button class="tab-btn" data-tab="config" onclick="switchTab('config')">🔗 Config & API</button>
+    </nav>
+
+    <!-- 1. PÁTIO & ROTATIVO -->
+    <section id="tab-patio" class="tab-panel">
+      <div class="grid-2">
+        <div style="display:flex; flex-direction:column; gap:16px;">
+          <div class="card">
+            <div class="card-title">
+              <span id="tituloFormPatio">➕ Registrar Entrada de Veículo</span>
+              <button type="button" id="btnCancelarEditPatio" class="btn btn-outline btn-sm" style="display:none;" onclick="cancelarEdicaoPatio()">Cancelar Edição</button>
+            </div>
+            <form onsubmit="salvarEntradaVeiculo(event)">
+              <input type="hidden" id="editPatioId" />
+              <div class="form-row">
+                <div>
+                  <label>Placa do Veículo</label>
+                  <input type="text" id="ptPlaca" placeholder="ABC-1D23" style="text-transform:uppercase;" required oninput="verificarMensalistaPorPlaca(this.value)" />
+                </div>
+                <div>
+                  <label>Modelo / Cor</label>
+                  <input type="text" id="ptModelo" placeholder="Ex: Onix Prata / Moto" required />
+                </div>
+                <div>
+                  <label>Tabela / Modalidade</label>
+                  <select id="ptTarifaId"></select>
+                </div>
+                <div>
+                  <label>Vaga / Setor</label>
+                  <input type="text" id="ptVaga" placeholder="Ex: Vaga 12 / Coberta" />
+                </div>
+                <div>
+                  <label>Cliente / Telefone (opcional)</label>
+                  <input type="text" id="ptCliente" placeholder="Ex: Carlos • (12) 99999-9999" />
+                </div>
+                <div>
+                  <label>Hora de Entrada</label>
+                  <input type="datetime-local" id="ptEntrada" required />
+                </div>
+              </div>
+              <div id="avisoMensalistaPlaca" class="muted" style="margin-top:6px; font-weight:700; color:var(--accent);"></div>
+              <div style="margin-top:10px;">
+                <button type="submit" id="btnSubmitPatio" class="btn btn-primary">Registrar Entrada</button>
+              </div>
+            </form>
+          </div>
+
+          <div class="card">
+            <div class="card-title">
+              <span>🚘 Veículos no Pátio / Histórico</span>
+              <div class="actions-inline">
+                <input type="text" id="buscaPlacaPatio" placeholder="Buscar placa..." style="width:135px; text-transform:uppercase;" oninput="renderPatio()" />
+                <select id="filtroStatusPatio" style="width:auto;" onchange="renderPatio()">
+                  <option value="no_patio">No Pátio</option>
+                  <option value="finalizado">Saídas Concluídas</option>
+                  <option value="todos">Todos</option>
+                </select>
+              </div>
+            </div>
+            <div id="listaVeiculosPatio" class="veiculo-list"></div>
+          </div>
+        </div>
+
+        <div class="card" id="detalheTicketCard"></div>
+      </div>
+    </section>
+
+    <!-- 2. MENSALISTAS (CRUD COMPLETO) -->
+    <section id="tab-mensalistas" class="tab-panel" style="display:none;">
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-title">
+            <span id="tituloFormMensalista">🪪 Cadastrar Mensalista</span>
+            <button type="button" id="btnCancelarEditMensalista" class="btn btn-outline btn-sm" style="display:none;" onclick="cancelarEdicaoMensalista()">Cancelar Edição</button>
+          </div>
+          <form onsubmit="salvarMensalista(event)">
+            <input type="hidden" id="editMensalistaId" />
+            <div class="form-row">
+              <div>
+                <label>Nome Completo / Empresa</label>
+                <input type="text" id="msNome" placeholder="Ex: João Pedro Silva" required />
+              </div>
+              <div>
+                <label>Telefone / WhatsApp</label>
+                <input type="text" id="msTelefone" placeholder="(12) 99999-9999" required />
+              </div>
+              <div>
+                <label>Placa(s) Autorizada(s)</label>
+                <input type="text" id="msPlaca" placeholder="ABC-1234" style="text-transform:uppercase;" required />
+              </div>
+              <div>
+                <label>Veículo (Modelo / Cor)</label>
+                <input type="text" id="msVeiculo" placeholder="Ex: Corolla Preto" required />
+              </div>
+              <div>
+                <label>Tipo de Vaga</label>
+                <select id="msTipoVaga">
+                  <option value="Rotativa Coberta">Rotativa Coberta</option>
+                  <option value="Rotativa Descoberta">Rotativa Descoberta</option>
+                  <option value="Vaga Fixa Numerada">Vaga Fixa Numerada</option>
+                  <option value="Moto">Moto</option>
+                </select>
+              </div>
+              <div>
+                <label>Valor Mensal (R$)</label>
+                <input type="number" step="0.01" min="0" id="msValor" value="180.00" required />
+              </div>
+              <div>
+                <label>Próximo Vencimento</label>
+                <input type="date" id="msVencimento" required />
+              </div>
+              <div>
+                <label>Status</label>
+                <select id="msStatus">
+                  <option value="ativo">Ativo</option>
+                  <option value="suspenso">Suspenso / Inativo</option>
+                </select>
+              </div>
+            </div>
+            <div style="margin-top:8px;">
+              <label>Observações (CPF/CNPJ, horário comercial/24h, vaga nº)</label>
+              <input type="text" id="msObs" placeholder="Ex: Vaga fixa 05 • Segunda a Sábado" />
+            </div>
+            <div style="margin-top:10px;">
+              <button type="submit" id="btnSubmitMensalista" class="btn btn-success">Salvar Mensalista</button>
+            </div>
+          </form>
+        </div>
+
+        <div class="card">
+          <div class="card-title">
+            <span>📋 Mensalistas Cadastrados</span>
+            <div class="actions-inline">
+              <input type="text" id="buscaMensalista" placeholder="Nome ou placa..." style="width:145px;" oninput="renderMensalistas()" />
+              <select id="filtroMensalista" style="width:auto;" onchange="renderMensalistas()">
+                <option value="todos">Todos</option>
+                <option value="em_dia">Em Dia</option>
+                <option value="vencido">Vencidos</option>
+              </select>
+            </div>
+          </div>
+          <div id="listaMensalistas"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. DASHBOARD & VAGAS -->
+    <section id="tab-dashboard" class="tab-panel" style="display:none;">
+      <div class="grid-3" id="dashCardsResumo" style="margin-bottom:16px;"></div>
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-title">📈 Receita por Modalidade (Rotativo vs. Mensalistas)</div>
+          <div id="graficoOrigem" class="bar-chart"></div>
+        </div>
+        <div class="card">
+          <div class="card-title">💳 Entradas vs. Saídas Financeiras</div>
+          <div id="graficoFinancas" class="bar-chart"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 4. FINANCEIRO & CAIXA (CRUD + FILTRO POR DATA) -->
+    <section id="tab-financeiro" class="tab-panel" style="display:none;">
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-title">
+            <span id="tituloFormFin">💸 Lançar Movimentação Financeira</span>
+            <button type="button" id="btnCancelarEditFin" class="btn btn-outline btn-sm" style="display:none;" onclick="cancelarEdicaoFin()">Cancelar Edição</button>
+          </div>
+          <form onsubmit="salvarLancamentoFin(event)">
+            <input type="hidden" id="editFinId" />
+            <div class="form-row">
+              <div>
+                <label>Tipo</label>
+                <select id="finTipo">
+                  <option value="entrada">Entrada</option>
+                  <option value="saida">Saída / Despesa</option>
+                </select>
+              </div>
+              <div>
+                <label>Categoria</label>
+                <input type="text" id="finCategoria" placeholder="Ex: Rotativo, Mensalidade, Energia" required />
+              </div>
+              <div>
+                <label>Data do Lançamento</label>
+                <input type="date" id="finData" required />
+              </div>
+              <div>
+                <label>Valor (R$)</label>
+                <input type="number" step="0.01" min="0.01" id="finValor" required />
+              </div>
+              <div>
+                <label>Forma / Meio</label>
+                <select id="finMeio">
+                  <option value="PIX">PIX</option>
+                  <option value="Dinheiro">Dinheiro</option>
+                  <option value="Cartão">Cartão</option>
+                </select>
+              </div>
+            </div>
+            <div style="margin-top:8px;">
+              <label>Descrição</label>
+              <input type="text" id="finDesc" placeholder="Detalhes do lançamento" />
+            </div>
+            <div style="margin-top:10px;">
+              <button type="submit" id="btnSubmitFin" class="btn btn-primary">Registrar Lançamento</button>
+            </div>
+          </form>
+        </div>
+
+        <div class="card">
+          <div class="card-title">
+            <span>📊 Balanço Consolidado</span>
+            <button class="btn btn-outline btn-sm no-print" onclick="copiarResumoCaixa()">📋 Copiar Resumo</button>
+          </div>
+          <div id="balancoFinanceiro" class="total-box"></div>
+        </div>
+      </div>
+
+      <div class="card" style="margin-top:16px;">
+        <div class="card-title">
+          <span>📒 Extrato de Movimentações</span>
+          <div class="actions-inline no-print">
+            <input type="date" id="filtroDataFinanceiro" style="width:auto;" onchange="renderFinanceiro()" title="Filtrar por data" />
+            <button type="button" class="btn btn-outline btn-sm" onclick="limparFiltroFinanceiro()">Todas as Datas</button>
+          </div>
+        </div>
+        <div style="overflow-x:auto;">
+          <table class="extrato-table">
+            <thead>
+              <tr>
+                <th>Data / Hora</th>
+                <th>Tipo</th>
+                <th>Categoria</th>
+                <th>Descrição</th>
+                <th>Meio</th>
+                <th>Valor</th>
+                <th class="no-print">Ações</th>
+              </tr>
+            </thead>
+            <tbody id="tabelaFinanceiro"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- 5. TARIFAS & REGRAS (CRUD COMPLETO) -->
+    <section id="tab-tarifas" class="tab-panel" style="display:none;">
+      <div class="grid-2" style="margin-bottom:16px;">
+        <div class="card">
+          <div class="card-title">
+            <span id="tituloFormTarifa">🏷️ Cadastrar Tabela de Preço / Tarifa</span>
+            <button type="button" id="btnCancelarEditTarifa" class="btn btn-outline btn-sm" style="display:none;" onclick="cancelarEdicaoTarifa()">Cancelar Edição</button>
+          </div>
+          <form onsubmit="salvarTarifa(event)">
+            <input type="hidden" id="editTarifaId" />
+            <div class="form-row">
+              <div>
+                <label>Nome da Tarifa</label>
+                <input type="text" id="trNome" placeholder="Ex: Carro Rotativo / Moto / Diária" required />
+              </div>
+              <div>
+                <label>Modo de Cobrança</label>
+                <select id="trModo">
+                  <option value="hora">Por Hora (1ª Hora + Adicional)</option>
+                  <option value="fixo">Valor Fixo (Diária / Pernoite / Evento)</option>
+                  <option value="isento">Mensalista / Convênio (R$ 0,00)</option>
+                </select>
+              </div>
+              <div>
+                <label>1ª Hora ou Valor Fixo (R$)</label>
+                <input type="number" step="0.01" min="0" id="trValorBase" value="10.00" required />
+              </div>
+              <div>
+                <label>Hora Adicional (R$)</label>
+                <input type="number" step="0.01" min="0" id="trValorAdicional" value="5.00" required />
+              </div>
+              <div>
+                <label>Tolerância (minutos)</label>
+                <input type="number" min="0" id="trTolerancia" value="15" required />
+              </div>
+            </div>
+            <div style="margin-top:10px;">
+              <button type="submit" id="btnSubmitTarifa" class="btn btn-success">Salvar Tarifa</button>
+            </div>
+          </form>
+        </div>
+
+        <div class="card">
+          <div class="card-title">📋 Tabelas Cadastradas</div>
+          <div id="listaCrudTarifas"></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">📌 Regras & Avisos do Estacionamento</div>
+        <form onsubmit="adicionarRegra(event)" class="form-row">
+          <div style="grid-column: span 3;">
+            <input type="text" id="novaRegraTexto" placeholder="Ex: Não nos responsabilizamos por objetos deixados no interior do veículo..." required />
+          </div>
+          <div>
+            <button type="submit" class="btn btn-primary" style="width:100%;">+ Adicionar Regra</button>
+          </div>
+        </form>
+        <div id="listaCrudRegras" style="margin-top:8px;"></div>
+      </div>
+    </section>
+
+    <!-- 6. CONFIGURAÇÃO DA URL DA API -->
+    <section id="tab-config" class="tab-panel" style="display:none;">
+      <div class="card">
+        <div class="card-title">🔗 Conexão com Google Planilhas (URL da API)</div>
+        <p class="muted">
+          Cole aqui a URL do Web App do Google Apps Script da conta Google exclusiva deste estacionamento.
+        </p>
+
+        <div class="form-row" style="margin-top:6px;">
+          <div>
+            <label>Nome do Estacionamento</label>
+            <input type="text" id="cfgNomeEstacionamento" />
+          </div>
+          <div>
+            <label>Total de Vagas do Pátio</label>
+            <input type="number" min="1" id="cfgTotalVagas" />
+          </div>
+        </div>
+
+        <div style="margin-top:10px;">
+          <label>URL da API (Google Apps Script Web App)</label>
+          <input type="url" id="cfgApiUrl" placeholder="https://script.google.com/macros/s/AKfycb.../exec" />
+        </div>
+
+        <div style="display:flex; flex-wrap:wrap; gap:8px; margin-top:12px;">
+          <button class="btn btn-success" onclick="salvarConfigApi()">💾 Salvar Configuração</button>
+          <button class="btn btn-accent" onclick="inicializarColunasPlanilha()">🧱 Criar/Verificar Colunas na Planilha</button>
+          <button class="btn btn-primary" onclick="sincronizarPlanilha(true)">🔄 Sincronizar Agora</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div id="toast" class="toast"></div>
+
+  <script>
+    const STORAGE_KEY = 'estacionamento_crud_completo_v2';
+
+    const hojeISO = () => {
+      const d = new Date();
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    };
+
+    const agoraDateTimeLocal = () => {
+      const d = new Date();
+      return `${hojeISO()}T${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+    };
+
+    const proximoMesISO = () => {
+      const d = new Date();
+      d.setMonth(d.getMonth() + 1);
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    };
+
+    const seedState = {
+      config: {
+        nomeEstacionamento: 'Estacionamento Central Park',
+        totalVagas: 45,
+        apiUrl: '',
+        somAtivo: true
+      },
+      tarifas: [
+        { id: 'TR-1', nome: 'Carro Rotativo', modo: 'hora', valorBase: 10.00, valorAdicional: 5.00, tolerancia: 15 },
+        { id: 'TR-2', nome: 'Moto Rotativo', modo: 'hora', valorBase: 6.00, valorAdicional: 3.00, tolerancia: 15 },
+        { id: 'TR-3', nome: 'Diária / Pernoite', modo: 'fixo', valorBase: 35.00, valorAdicional: 0, tolerancia: 0 },
+        { id: 'TR-4', nome: 'Mensalista / Convênio', modo: 'isento', valorBase: 0, valorAdicional: 0, tolerancia: 0 }
+      ],
+      regras: [
+        { id: 'RG-1', texto: 'Tolerância de 15 minutos apenas para embarque/desembarque rápido.' },
+        { id: 'RG-2', texto: 'Não deixe objetos de valor visíveis no interior do veículo.' },
+        { id: 'RG-3', texto: 'Mensalistas devem manter a mensalidade em dia até a data de vencimento.' }
+      ],
+      patio: [
+        {
+          id: 'TK-101',
+          placa: 'ABC-1D23',
+          modelo: 'HB20 Branco',
+          tarifaId: 'TR-1',
+          vaga: 'Vaga 04',
+          cliente: 'Ricardo Mendes • (12) 99666-3344',
+          entrada: `${hojeISO()}T08:30`,
+          saida: '',
+          status: 'no_patio',
+          pagamento: 'PIX',
+          valorCobrado: 0
+        }
+      ],
+      mensalistas: [
+        {
+          id: 'MS-101',
+          nome: 'Fernanda Costa',
+          telefone: '(12) 99777-1122',
+          placa: 'XYZ-9K88',
+          veiculo: 'Corolla Prata',
+          tipoVaga: 'Vaga Fixa Numerada',
+          valor: 180.00,
+          vencimento: proximoMesISO(),
+          status: 'ativo',
+          obs: 'Vaga 01 • Horário comercial'
+        }
+      ],
+      financeiro: [
+        { id: 'FN-101', data: hojeISO(), dataHora: `${hojeISO()} 08:15`, tipo: 'entrada', categoria: 'Mensalidade', descricao: 'Mensalidade Fernanda Costa (XYZ-9K88)', meio: 'PIX', valor: 180.00 },
+        { id: 'FN-102', data: hojeISO(), dataHora: `${hojeISO()} 09:00`, tipo: 'saida', categoria: 'Manutenção', descricao: 'Lâmpadas e sinalização', meio: 'Dinheiro', valor: 45.00 }
+      ]
+    };
+
+    let state = carregarLocal();
+    let ticketSelecionado = state.patio[0]?.id || null;
+    let audioCtx = null;
+
+    function carregarLocal() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return structuredClone(seedState);
+        const parsed = JSON.parse(raw);
+        return {
+          ...structuredClone(seedState),
+          ...parsed,
+          config: { ...structuredClone(seedState.config), ...(parsed.config || {}) }
+        };
+      } catch {
+        return structuredClone(seedState);
+      }
+    }
+
+    function salvarLocal() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    }
+
+    // --- WHATSAPP HELPERS ---
+    function formatarFoneWhatsApp(raw) {
+      let digits = String(raw || '').replace(/\D/g, '');
+      if (!digits) return '';
+      if (!digits.startsWith('55') && (digits.length === 10 || digits.length === 11)) {
+        digits = '55' + digits;
+      }
+      return digits;
+    }
+
+    function abrirWhatsApp(telefoneRaw, mensagem) {
+      let fone = formatarFoneWhatsApp(telefoneRaw);
+      if (!fone) {
+        const digitado = prompt('Digite o WhatsApp com DDD (ex: 12999999999):') || '';
+        fone = formatarFoneWhatsApp(digitado);
+      }
+      const textoCodificado = encodeURIComponent(mensagem);
+      const url = fone
+        ? `https://wa.me/${fone}?text=${textoCodificado}`
+        : `https://wa.me/?text=${textoCodificado}`;
+      window.open(url, '_blank', 'noopener,noreferrer');
+    }
+
+    function enviarComprovanteWhatsApp(ticketId) {
+      const tk = state.patio.find(t => t.id === ticketId);
+      if (!tk) return;
+      const est = calcularEstadia(tk);
+      const isSaida = tk.status === 'finalizado';
+      const titulo = isSaida ? '✅ *COMPROVANTE DE SAÍDA*' : '🅿️ *COMPROVANTE DE ENTRADA*';
+
+      const linhas = [
+        titulo,
+        `🏢 *${state.config.nomeEstacionamento}*`,
+        `🎫 Ticket: *${tk.id}*`,
+        `🚘 Placa: *${tk.placa}* (${tk.modelo})`,
+        tk.vaga ? `📍 Vaga: ${tk.vaga}` : '',
+        `🏷️ Tabela: ${est.tarifa.nome}`,
+        `⏰ Entrada: ${tk.entrada.replace('T', ' ')}`,
+        isSaida ? `🚪 Saída: ${(tk.saida || '').replace('T', ' ')}` : '',
+        `⏳ Permanência: ${est.tempoTexto}`,
+        isSaida
+          ? `💰 Valor Pago: *${fmtBRL(est.valor)}* (${tk.pagamento || 'PIX'})`
+          : `💵 Valor Estimado Atual: *${fmtBRL(est.valor)}*`
+      ].filter(Boolean);
+
+      abrirWhatsApp(tk.cliente, linhas.join('\n'));
+    }
+
+    function cobrarMensalistaWhatsApp(mensalistaId) {
+      const m = state.mensalistas.find(x => x.id === mensalistaId);
+      if (!m) return;
+      const vencido = m.vencimento < hojeISO();
+      const abertura = vencido
+        ? `⚠️ Olá *${m.nome}*, passando para lembrar que sua mensalidade do estacionamento venceu em *${m.vencimento}*.`
+        : `👋 Olá *${m.nome}*, segue o lembrete da sua mensalidade do estacionamento com vencimento em *${m.vencimento}*.`;
+
+      const mensagem = [
+        abertura,
+        `🏢 *${state.config.nomeEstacionamento}*`,
+        `🚘 Veículo/Placa: *${m.veiculo}* (*${m.placa}*)`,
+        `🅿️ Tipo de Vaga: ${m.tipoVaga}`,
+        `💰 Valor Mensal: *${fmtBRL(m.valor)}*`,
+        `Se já realizou o pagamento, desconsidere esta mensagem. Obrigado!`
+      ].join('\n');
+
+      abrirWhatsApp(m.telefone, mensagem);
+    }
+
+    // --- SOM NOS BOTÕES ---
+    function tocarSom(freq = 560, dur = 0.05) {
+      if (!state.config.somAtivo) return;
+      try {
+        const Ctx = window.AudioContext || window.webkitAudioContext;
+        if (!Ctx) return;
+        if (!audioCtx) audioCtx = new Ctx();
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+        osc.frequency.exponentialRampToValueAtTime(freq * 1.25, audioCtx.currentTime + dur);
+        gain.gain.setValueAtTime(0.08, audioCtx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start();
+        osc.stop(audioCtx.currentTime + dur);
+      } catch {}
+    }
+
+    function toggleSom() {
+      state.config.somAtivo = !state.config.somAtivo;
+      salvarLocal();
+      atualizarBotaoSom();
+      tocarSom(680, 0.06);
+      toast(state.config.somAtivo ? '🔊 Som ativado!' : '🔇 Som desativado.');
+    }
+
+    function atualizarBotaoSom() {
+      const btn = document.getElementById('btnSom');
+      if (btn) btn.textContent = state.config.somAtivo ? '🔊 Som Ligado' : '🔇 Som Mudo';
+    }
+
+    document.addEventListener('click', (e) => {
+      if (e.target.closest('button, .tab-btn, .veiculo-item')) {
+        tocarSom(540, 0.045);
+      }
+    });
+
+    function fmtBRL(v) {
+      return Number(v || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+    }
+
+    function extrairDataISO(item) {
+      if (item.data) return String(item.data).slice(0, 10);
+      if (item.dataHora) {
+        const m = String(item.dataHora).match(/^(\d{4}-\d{2}-\d{2})/);
+        if (m) return m[1];
+        const br = String(item.dataHora).match(/^(\d{2})\/(\d{2})\/(\d{4})/);
+        if (br) return `${br[3]}-${br[2]}-${br[1]}`;
+      }
+      return '';
+    }
+
+    function toast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.add('show');
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => el.classList.remove('show'), 2600);
+    }
+
+    function switchTab(tab) {
+      document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
+      document.querySelectorAll('.tab-panel').forEach(p => p.style.display = p.id === `tab-${tab}` ? 'block' : 'none');
+      renderAll();
+    }
+
+    // --- CÁLCULO DE TEMPO (HH:MM:SS) E VALOR DO ESTACIONAMENTO ---
+    function formatarDuracaoHMS(diffMs) {
+      const totalSeg = Math.max(0, Math.floor(diffMs / 1000));
+      const horas = Math.floor(totalSeg / 3600);
+      const mins = Math.floor((totalSeg % 3600) / 60);
+      const segs = totalSeg % 60;
+      return `${String(horas).padStart(2, '0')}:${String(mins).padStart(2, '0')}:${String(segs).padStart(2, '0')}`;
+    }
+
+    function calcularEstadia(tk) {
+      const tarifa = state.tarifas.find(t => t.id === tk.tarifaId) || state.tarifas[0] || {
+        nome: 'Padrão', modo: 'hora', valorBase: 10, valorAdicional: 5, tolerancia: 15
+      };
+      const dtEntrada = new Date(tk.entrada);
+      const dtSaida = tk.saida ? new Date(tk.saida) : new Date();
+      const diffMs = Math.max(0, dtSaida - dtEntrada);
+      const totalMin = Math.floor(diffMs / 60000);
+      const tempoTexto = formatarDuracaoHMS(diffMs);
+
+      if (tk.status === 'finalizado') {
+        return { tarifa, totalMin, tempoTexto, valor: Number(tk.valorCobrado || 0) };
+      }
+
+      if (tarifa.modo === 'isento') {
+        return { tarifa, totalMin, tempoTexto, valor: 0 };
+      }
+
+      if (tarifa.modo === 'fixo') {
+        return { tarifa, totalMin, tempoTexto, valor: Number(tarifa.valorBase || 0) };
+      }
+
+      if (totalMin <= Number(tarifa.tolerancia || 0)) {
+        return { tarifa, totalMin, tempoTexto, valor: 0 };
+      }
+
+      const horasCobradas = Math.max(1, Math.ceil(totalMin / 60));
+      const valor = Number(tarifa.valorBase || 0) + Math.max(0, horasCobradas - 1) * Number(tarifa.valorAdicional || 0);
+      return { tarifa, totalMin, tempoTexto, valor };
+    }
+
+    function atualizarCronometrosAoVivo() {
+      const tabPatioAtiva = document.getElementById('tab-patio')?.style.display !== 'none';
+      if (!tabPatioAtiva) return;
+
+      document.querySelectorAll('[data-crono-ticket]').forEach((el) => {
+        const id = el.getAttribute('data-crono-ticket');
+        const tk = state.patio.find(t => t.id === id);
+        if (!tk || tk.status !== 'no_patio' || tk.saida) return;
+        const est = calcularEstadia(tk);
+        el.textContent = est.tempoTexto;
+      });
+
+      document.querySelectorAll('[data-valor-ticket]').forEach((el) => {
+        const id = el.getAttribute('data-valor-ticket');
+        const tk = state.patio.find(t => t.id === id);
+        if (!tk || tk.status !== 'no_patio' || tk.saida) return;
+        const est = calcularEstadia(tk);
+        el.textContent = fmtBRL(est.valor);
+      });
+
+      const inputValorSaida = document.getElementById('valorSaidaFinal');
+      if (inputValorSaida && document.activeElement !== inputValorSaida) {
+        const tkAtual = state.patio.find(t => t.id === ticketSelecionado) || state.patio[0];
+        if (tkAtual && tkAtual.status === 'no_patio' && !tkAtual.saida) {
+          const estAtual = calcularEstadia(tkAtual);
+          inputValorSaida.value = estAtual.valor.toFixed(2);
+        }
+      }
+    }
+
+    setInterval(atualizarCronometrosAoVivo, 1000);
+
+    function verificarMensalistaPorPlaca(placaRaw) {
+      const p = String(placaRaw || '').trim().toUpperCase();
+      const aviso = document.getElementById('avisoMensalistaPlaca');
+      if (!p || p.length < 4) {
+        aviso.textContent = '';
+        return;
+      }
+      const ms = state.mensalistas.find(m => m.status === 'ativo' && String(m.placa || '').toUpperCase().includes(p));
+      if (ms) {
+        const vencido = ms.vencimento < hojeISO();
+        aviso.textContent = vencido
+          ? `⚠️ Mensalista encontrado: ${ms.nome} (Vencimento em ${ms.vencimento} — VENCIDO)`
+          : `✅ Mensalista ativo encontrado: ${ms.nome} (Vence em ${ms.vencimento})`;
+        const trMensalista = state.tarifas.find(t => t.modo === 'isento');
+        if (trMensalista && !vencido) document.getElementById('ptTarifaId').value = trMensalista.id;
+        if (!document.getElementById('ptModelo').value) document.getElementById('ptModelo').value = ms.veiculo;
+        if (!document.getElementById('ptCliente').value) document.getElementById('ptCliente').value = `${ms.nome} • ${ms.telefone}`;
+      } else {
+        aviso.textContent = '';
+      }
+    }
+
+    // --- PÁTIO & ROTATIVO ---
+    function popularSelectTarifas() {
+      const sel = document.getElementById('ptTarifaId');
+      if (!sel) return;
+      const atual = sel.value;
+      sel.innerHTML = state.tarifas.map(t => `<option value="${t.id}">${t.nome} (${fmtBRL(t.valorBase)})</option>`).join('');
+      if (atual && state.tarifas.some(t => t.id === atual)) sel.value = atual;
+    }
+
+    function editarTicketPatio(id) {
+      const tk = state.patio.find(x => x.id === id);
+      if (!tk) return;
+      document.getElementById('editPatioId').value = tk.id;
+      document.getElementById('ptPlaca').value = tk.placa;
+      document.getElementById('ptModelo').value = tk.modelo;
+      document.getElementById('ptTarifaId').value = tk.tarifaId;
+      document.getElementById('ptVaga').value = tk.vaga || '';
+      document.getElementById('ptCliente').value = tk.cliente || '';
+      document.getElementById('ptEntrada').value = tk.entrada;
+      document.getElementById('tituloFormPatio').textContent = `✏️ Editando Ticket ${tk.id}`;
+      document.getElementById('btnSubmitPatio').textContent = 'Salvar Alterações';
+      document.getElementById('btnCancelarEditPatio').style.display = 'inline-flex';
+    }
+
+    function cancelarEdicaoPatio() {
+      document.getElementById('editPatioId').value = '';
+      document.getElementById('ptPlaca').value = '';
+      document.getElementById('ptModelo').value = '';
+      document.getElementById('ptVaga').value = '';
+      document.getElementById('ptCliente').value = '';
+      document.getElementById('ptEntrada').value = agoraDateTimeLocal();
+      document.getElementById('avisoMensalistaPlaca').textContent = '';
+      document.getElementById('tituloFormPatio').textContent = '➕ Registrar Entrada de Veículo';
+      document.getElementById('btnSubmitPatio').textContent = 'Registrar Entrada';
+      document.getElementById('btnCancelarEditPatio').style.display = 'none';
+    }
+
+    function salvarEntradaVeiculo(e) {
+      e.preventDefault();
+      const editId = document.getElementById('editPatioId').value;
+      const placa = document.getElementById('ptPlaca').value.trim().toUpperCase();
+      const modelo = document.getElementById('ptModelo').value.trim();
+      const tarifaId = document.getElementById('ptTarifaId').value;
+      const vaga = document.getElementById('ptVaga').value.trim();
+      const cliente = document.getElementById('ptCliente').value.trim();
+      const entrada = document.getElementById('ptEntrada').value || agoraDateTimeLocal();
+
+      if (editId) {
+        const tk = state.patio.find(x => x.id === editId);
+        if (tk) {
+          tk.placa = placa;
+          tk.modelo = modelo;
+          tk.tarifaId = tarifaId;
+          tk.vaga = vaga;
+          tk.cliente = cliente;
+          tk.entrada = entrada;
+          ticketSelecionado = tk.id;
+          salvarLocal();
+          cancelarEdicaoPatio();
+          toast('Registro do veículo atualizado!');
+          enviarApi({ acao: 'salvarPatio', ticket: tk });
+          renderAll();
+        }
+        return;
+      }
+
+      const novo = {
+        id: 'TK-' + Date.now().toString().slice(-4),
+        placa,
+        modelo,
+        tarifaId,
+        vaga,
+        cliente,
+        entrada,
+        saida: '',
+        status: 'no_patio',
+        pagamento: 'PIX',
+        valorCobrado: 0
+      };
+
+      state.patio.unshift(novo);
+      ticketSelecionado = novo.id;
+      salvarLocal();
+      cancelarEdicaoPatio();
+      toast(`Entrada registrada: ${novo.placa}`);
+      enviarApi({ acao: 'salvarPatio', ticket: novo });
+      renderAll();
+    }
+
+    function excluirTicketPatio(id) {
+      if (!confirm(`Deseja excluir o registro ${id}?`)) return;
+      state.patio = state.patio.filter(x => x.id !== id);
+      if (ticketSelecionado === id) ticketSelecionado = state.patio[0]?.id || null;
+      salvarLocal();
+      toast('Registro excluído!');
+      enviarApi({ acao: 'excluirPatio', id });
+      renderAll();
+    }
+
+    function renderPatio() {
+      const filtro = document.getElementById('filtroStatusPatio').value;
+      const busca = document.getElementById('buscaPlacaPatio').value.trim().toUpperCase();
+      const listaEl = document.getElementById('listaVeiculosPatio');
+
+      const itens = state.patio.filter(t => {
+        const okStatus = filtro === 'todos' ? true : t.status === filtro;
+        const okPlaca = !busca || String(t.placa || '').toUpperCase().includes(busca) || String(t.modelo || '').toUpperCase().includes(busca);
+        return okStatus && okPlaca;
+      });
+
+      listaEl.innerHTML = itens.length ? itens.map(t => {
+        const est = calcularEstadia(t);
+        const noPatio = t.status === 'no_patio';
+        const cronoPausado = noPatio && Boolean(t.saida);
+        return `
+          <div class="veiculo-item ${t.id === ticketSelecionado ? 'selected' : ''}" onclick="ticketSelecionado='${t.id}'; renderPatio();">
+            <div>
+              <span class="placa-tag">${t.placa}</span> <strong>${t.modelo}</strong>
+              <div class="muted">${est.tarifa.nome} • Entrada: ${t.entrada.replace('T', ' ')} ${t.vaga ? `• ${t.vaga}` : ''}</div>
+            </div>
+            <div style="text-align:right;">
+              <strong ${noPatio && !cronoPausado ? `data-valor-ticket="${t.id}"` : ''}>${fmtBRL(est.valor)}</strong><br/>
+              <span class="badge ${noPatio ? (cronoPausado ? 'badge-warn' : 'badge-open') : 'badge-info'}">${noPatio ? `${cronoPausado ? 'Parado' : 'No Pátio'} (<span class="cronometro-live" ${!cronoPausado ? `data-crono-ticket="${t.id}"` : ''}>${est.tempoTexto}</span>)` : 'Finalizado'}</span>
+            </div>
+          </div>
+        `;
+      }).join('') : `<div class="muted">Nenhum veículo encontrado.</div>`;
+
+      renderDetalheTicket();
+    }
+
+    function renderDetalheTicket() {
+      const box = document.getElementById('detalheTicketCard');
+      const tk = state.patio.find(t => t.id === ticketSelecionado) || state.patio[0];
+      if (!tk) {
+        box.innerHTML = `<div class="muted">Selecione ou registre um veículo para ver o ticket.</div>`;
+        return;
+      }
+
+      const est = calcularEstadia(tk);
+      const noPatio = tk.status === 'no_patio';
+      const cronoPausado = noPatio && Boolean(tk.saida);
+
+      box.innerHTML = `
+        <div class="card-title">
+          <span>🎫 Ticket ${tk.id} — <span class="placa-tag">${tk.placa}</span></span>
+          <div class="actions-inline no-print">
+            <span class="badge ${noPatio ? (cronoPausado ? 'badge-warn' : 'badge-open') : 'badge-info'}">${noPatio ? (cronoPausado ? 'Cronômetro Parado' : 'No Pátio') : 'Saída Registrada'}</span>
+            <button class="btn btn-outline btn-sm" onclick="editarTicketPatio('${tk.id}')">✏️ Editar</button>
+            <button class="btn btn-danger btn-sm" onclick="excluirTicketPatio('${tk.id}')">🗑️</button>
+          </div>
+        </div>
+
+        <div class="muted">🚘 ${tk.modelo} • 🏷️ ${est.tarifa.nome} ${tk.vaga ? `• 📍 ${tk.vaga}` : ''}</div>
+        ${tk.cliente ? `<div class="muted">👤 ${tk.cliente}</div>` : ''}
+
+        <div class="total-box">
+          <div class="total-line"><span>Entrada:</span><strong>${tk.entrada.replace('T', ' ')}</strong></div>
+          <div class="total-line"><span>${cronoPausado ? 'Parada / Chegada:' : 'Saída:'}</span><strong>${tk.saida ? tk.saida.replace('T', ' ') : 'Em andamento'}</strong></div>
+          <div class="total-line"><span>Permanência (HH:MM:SS):</span><strong class="cronometro-live" ${noPatio && !cronoPausado ? `data-crono-ticket="${tk.id}"` : ''}>${est.tempoTexto}</strong></div>
+          <div class="total-line total-final"><span>Valor Estimado / Cobrado:</span><span ${noPatio && !cronoPausado ? `data-valor-ticket="${tk.id}"` : ''}>${fmtBRL(est.valor)}</span></div>
+        </div>
+
+        ${noPatio ? `
+          <div class="form-row no-print">
+            <div>
+              <label>Valor Final a Cobrar (R$)</label>
+              <input type="number" step="0.01" min="0" id="valorSaidaFinal" value="${est.valor.toFixed(2)}" />
+            </div>
+            <div>
+              <label>Forma de Pagamento</label>
+              <select id="pagSaidaFinal">
+                <option value="PIX" ${tk.pagamento === 'PIX' ? 'selected' : ''}>PIX</option>
+                <option value="Dinheiro" ${tk.pagamento === 'Dinheiro' ? 'selected' : ''}>Dinheiro</option>
+                <option value="Cartão" ${tk.pagamento === 'Cartão' ? 'selected' : ''}>Cartão</option>
+                <option value="Mensalista" ${est.tarifa.modo === 'isento' ? 'selected' : ''}>Mensalista / Isento</option>
+              </select>
+            </div>
+          </div>
+          <div class="actions-inline no-print">
+            ${cronoPausado
+              ? `<button class="btn btn-warning" onclick="retomarCronometroPatio('${tk.id}')">▶️ Retomar Tempo</button>`
+              : `<button class="btn btn-warning" onclick="pararCronometroPatio('${tk.id}')">⏸️ Parar Tempo</button>`
+            }
+            <button class="btn btn-success" style="flex:1;" onclick="registrarSaidaVeiculo('${tk.id}')">✅ Registrar Saída & Lançar Caixa</button>
+            <button class="btn btn-whatsapp" onclick="enviarComprovanteWhatsApp('${tk.id}')">💬 WhatsApp</button>
+            <button class="btn btn-outline" onclick="window.print()">🖨️</button>
+          </div>
+        ` : `
+          <div class="actions-inline no-print">
+            <button class="btn btn-warning" style="flex:1;" onclick="reabrirTicketPatio('${tk.id}')">🔓 Voltar Veículo ao Pátio</button>
+            <button class="btn btn-whatsapp" onclick="enviarComprovanteWhatsApp('${tk.id}')">💬 Comprovante WhatsApp</button>
+            <button class="btn btn-outline" onclick="window.print()">🖨️</button>
+          </div>
+        `}
+      `;
+    }
+
+    function pararCronometroPatio(id) {
+      const tk = state.patio.find(t => t.id === id);
+      if (!tk || tk.status !== 'no_patio') return;
+      tk.saida = agoraDateTimeLocal();
+      const est = calcularEstadia(tk);
+      tk.valorCobrado = est.valor;
+      salvarLocal();
+      toast(`Cronômetro parado em ${est.tempoTexto} (${fmtBRL(est.valor)})`);
+      enviarApi({ acao: 'salvarPatio', ticket: tk });
+      renderAll();
+    }
+
+    function retomarCronometroPatio(id) {
+      const tk = state.patio.find(t => t.id === id);
+      if (!tk || tk.status !== 'no_patio') return;
+      tk.saida = '';
+      tk.valorCobrado = 0;
+      salvarLocal();
+      toast(`Cronômetro retomado para ${tk.placa}`);
+      enviarApi({ acao: 'salvarPatio', ticket: tk });
+      renderAll();
+    }
+
+    function registrarSaidaVeiculo(id) {
+      const tk = state.patio.find(t => t.id === id);
+      if (!tk) return;
+      const valorFinal = Number(document.getElementById('valorSaidaFinal').value || 0);
+      const pagamento = document.getElementById('pagSaidaFinal').value;
+      const horaSaida = tk.saida || agoraDateTimeLocal();
+
+      tk.status = 'finalizado';
+      tk.saida = horaSaida;
+      tk.valorCobrado = valorFinal;
+      tk.pagamento = pagamento;
+
+      let lanc = null;
+      if (valorFinal > 0) {
+        const dISO = hojeISO();
+        const hora = new Date().toTimeString().slice(0, 5);
+        lanc = {
+          id: 'FN-' + Date.now().toString().slice(-5),
+          data: dISO,
+          dataHora: `${dISO} ${hora}`,
+          tipo: 'entrada',
+          categoria: 'Estacionamento Rotativo',
+          descricao: `Ticket ${tk.id} • Placa ${tk.placa} (${tk.modelo})`,
+          meio: pagamento,
+          valor: valorFinal
+        };
+        state.financeiro.unshift(lanc);
+      }
+
+      salvarLocal();
+      toast(`Saída registrada: ${tk.placa} (${fmtBRL(valorFinal)})!`);
+      enviarApi({ acao: 'finalizarPatio', ticket: tk, financeiro: lanc });
+      renderAll();
+    }
+
+    function reabrirTicketPatio(id) {
+      const tk = state.patio.find(t => t.id === id);
+      if (!tk) return;
+      tk.status = 'no_patio';
+      tk.saida = '';
+      salvarLocal();
+      toast(`Veículo ${tk.placa} voltou para o pátio.`);
+      enviarApi({ acao: 'salvarPatio', ticket: tk });
+      renderAll();
+    }
+
+    // --- MENSALISTAS (CRUD + BAIXA + WHATSAPP) ---
+    function editarMensalista(id) {
+      const m = state.mensalistas.find(x => x.id === id);
+      if (!m) return;
+      document.getElementById('editMensalistaId').value = m.id;
+      document.getElementById('msNome').value = m.nome;
+      document.getElementById('msTelefone').value = m.telefone;
+      document.getElementById('msPlaca').value = m.placa;
+      document.getElementById('msVeiculo').value = m.veiculo;
+      document.getElementById('msTipoVaga').value = m.tipoVaga;
+      document.getElementById('msValor').value = m.valor;
+      document.getElementById('msVencimento').value = m.vencimento;
+      document.getElementById('msStatus').value = m.status;
+      document.getElementById('msObs').value = m.obs || '';
+      document.getElementById('tituloFormMensalista').textContent = '✏️ Editando Mensalista';
+      document.getElementById('btnSubmitMensalista').textContent = 'Salvar Alterações';
+      document.getElementById('btnCancelarEditMensalista').style.display = 'inline-flex';
+    }
+
+    function cancelarEdicaoMensalista() {
+      document.getElementById('editMensalistaId').value = '';
+      document.getElementById('msNome').value = '';
+      document.getElementById('msTelefone').value = '';
+      document.getElementById('msPlaca').value = '';
+      document.getElementById('msVeiculo').value = '';
+      document.getElementById('msValor').value = '180.00';
+      document.getElementById('msVencimento').value = proximoMesISO();
+      document.getElementById('msStatus').value = 'ativo';
+      document.getElementById('msObs').value = '';
+      document.getElementById('tituloFormMensalista').textContent = '🪪 Cadastrar Mensalista';
+      document.getElementById('btnSubmitMensalista').textContent = 'Salvar Mensalista';
+      document.getElementById('btnCancelarEditMensalista').style.display = 'none';
+    }
+
+    function salvarMensalista(e) {
+      e.preventDefault();
+      const editId = document.getElementById('editMensalistaId').value;
+      const ms = {
+        id: editId || ('MS-' + Date.now().toString().slice(-4)),
+        nome: document.getElementById('msNome').value.trim(),
+        telefone: document.getElementById('msTelefone').value.trim(),
+        placa: document.getElementById('msPlaca').value.trim().toUpperCase(),
+        veiculo: document.getElementById('msVeiculo').value.trim(),
+        tipoVaga: document.getElementById('msTipoVaga').value,
+        valor: Number(document.getElementById('msValor').value || 0),
+        vencimento: document.getElementById('msVencimento').value,
+        status: document.getElementById('msStatus').value,
+        obs: document.getElementById('msObs').value.trim()
+      };
+
+      if (editId) {
+        const idx = state.mensalistas.findIndex(x => x.id === editId);
+        if (idx >= 0) state.mensalistas[idx] = ms;
+        toast('Mensalista atualizado!');
+      } else {
+        state.mensalistas.unshift(ms);
+        toast('Mensalista cadastrado!');
+      }
+
+      salvarLocal();
+      cancelarEdicaoMensalista();
+      enviarApi({ acao: 'salvarMensalista', mensalista: ms });
+      renderAll();
+    }
+
+    function receberMensalidade(id) {
+      const ms = state.mensalistas.find(x => x.id === id);
+      if (!ms) return;
+      const meio = prompt(`Forma de pagamento da mensalidade de ${ms.nome} (${fmtBRL(ms.valor)}):`, 'PIX') || 'PIX';
+
+      const baseDate = ms.vencimento && ms.vencimento >= hojeISO() ? new Date(ms.vencimento + 'T12:00:00') : new Date();
+      baseDate.setMonth(baseDate.getMonth() + 1);
+      ms.vencimento = `${baseDate.getFullYear()}-${String(baseDate.getMonth() + 1).padStart(2, '0')}-${String(baseDate.getDate()).padStart(2, '0')}`;
+      ms.status = 'ativo';
+
+      const dISO = hojeISO();
+      const hora = new Date().toTimeString().slice(0, 5);
+      const lanc = {
+        id: 'FN-' + Date.now().toString().slice(-5),
+        data: dISO,
+        dataHora: `${dISO} ${hora}`,
+        tipo: 'entrada',
+        categoria: 'Mensalidade',
+        descricao: `Mensalidade ${ms.nome} (${ms.placa})`,
+        meio,
+        valor: Number(ms.valor || 0)
+      };
+      state.financeiro.unshift(lanc);
+
+      salvarLocal();
+      toast(`Mensalidade recebida! Novo vencimento: ${ms.vencimento}`);
+      enviarApi({ acao: 'receberMensalidade', mensalista: ms, financeiro: lanc });
+      renderAll();
+    }
+
+    function excluirMensalista(id) {
+      if (!confirm('Deseja excluir este mensalista?')) return;
+      state.mensalistas = state.mensalistas.filter(x => x.id !== id);
+      salvarLocal();
+      toast('Mensalista excluído!');
+      enviarApi({ acao: 'excluirMensalista', id });
+      renderAll();
+    }
+
+    function renderMensalistas() {
+      const busca = document.getElementById('buscaMensalista').value.trim().toLowerCase();
+      const filtro = document.getElementById('filtroMensalista').value;
+      const hoje = hojeISO();
+
+      const lista = state.mensalistas.filter(m => {
+        const vencido = m.vencimento < hoje;
+        const okFiltro = filtro === 'todos' ? true : (filtro === 'vencido' ? vencido : !vencido);
+        const okBusca = !busca || m.nome.toLowerCase().includes(busca) || m.placa.toLowerCase().includes(busca);
+        return okFiltro && okBusca;
+      });
+
+      document.getElementById('listaMensalistas').innerHTML = lista.length ? lista.map(m => {
+        const vencido = m.vencimento < hoje;
+        return `
+          <div class="list-row">
+            <div>
+              <strong>${m.nome}</strong> • <span class="placa-tag">${m.placa}</span>
+              <div class="muted">${m.veiculo} • ${m.tipoVaga} • ${fmtBRL(m.valor)}/mês</div>
+              <div class="muted">
+                Vencimento: <strong>${m.vencimento}</strong>
+                <span class="badge ${vencido ? 'badge-closed' : 'badge-open'}">${vencido ? 'Vencido' : 'Em Dia'}</span>
+                ${m.obs ? ` • ${m.obs}` : ''}
+              </div>
+            </div>
+            <div class="actions-inline">
+              <button class="btn btn-whatsapp btn-sm" onclick="cobrarMensalistaWhatsApp('${m.id}')" title="Enviar cobrança/lembrete no WhatsApp">💬 Cobrar</button>
+              <button class="btn btn-success btn-sm" onclick="receberMensalidade('${m.id}')" title="Receber mensalidade e renovar">💵 Receber</button>
+              <button class="btn btn-outline btn-sm" onclick="editarMensalista('${m.id}')">✏️</button>
+              <button class="btn btn-danger btn-sm" onclick="excluirMensalista('${m.id}')">🗑️</button>
+            </div>
+          </div>
+        `;
+      }).join('') : `<div class="muted">Nenhum mensalista encontrado.</div>`;
+    }
+
+    // --- FINANCEIRO (CRUD + FILTRO POR DATA) ---
+    function editarLancamentoFin(id) {
+      const f = state.financeiro.find(item => item.id === id);
+      if (!f) return;
+      document.getElementById('editFinId').value = f.id;
+      document.getElementById('finTipo').value = f.tipo;
+      document.getElementById('finCategoria').value = f.categoria;
+      document.getElementById('finData').value = extrairDataISO(f) || hojeISO();
+      document.getElementById('finValor').value = f.valor;
+      document.getElementById('finMeio').value = f.meio;
+      document.getElementById('finDesc').value = f.descricao || '';
+      document.getElementById('tituloFormFin').textContent = '✏️ Editando Lançamento Financeiro';
+      document.getElementById('btnSubmitFin').textContent = 'Salvar Alterações';
+      document.getElementById('btnCancelarEditFin').style.display = 'inline-flex';
+    }
+
+    function cancelarEdicaoFin() {
+      document.getElementById('editFinId').value = '';
+      document.getElementById('finCategoria').value = '';
+      document.getElementById('finData').value = hojeISO();
+      document.getElementById('finValor').value = '';
+      document.getElementById('finDesc').value = '';
+      document.getElementById('tituloFormFin').textContent = '💸 Lançar Movimentação Financeira';
+      document.getElementById('btnSubmitFin').textContent = 'Registrar Lançamento';
+      document.getElementById('btnCancelarEditFin').style.display = 'none';
+    }
+
+    function salvarLancamentoFin(e) {
+      e.preventDefault();
+      const editId = document.getElementById('editFinId').value;
+      const existente = editId ? state.financeiro.find(item => item.id === editId) : null;
+      const dataEscolhida = document.getElementById('finData').value || hojeISO();
+      const horaAtual = new Date().toTimeString().slice(0, 5);
+      const item = {
+        id: editId || ('FN-' + Date.now().toString().slice(-5)),
+        data: dataEscolhida,
+        dataHora: existente ? existente.dataHora : `${dataEscolhida} ${horaAtual}`,
+        tipo: document.getElementById('finTipo').value,
+        categoria: document.getElementById('finCategoria').value.trim(),
+        descricao: document.getElementById('finDesc').value.trim(),
+        meio: document.getElementById('finMeio').value,
+        valor: Number(document.getElementById('finValor').value || 0)
+      };
+
+      if (editId) {
+        const idx = state.financeiro.findIndex(f => f.id === editId);
+        if (idx >= 0) state.financeiro[idx] = item;
+        toast('Lançamento atualizado!');
+      } else {
+        state.financeiro.unshift(item);
+        toast('Lançamento registrado!');
+      }
+
+      salvarLocal();
+      cancelarEdicaoFin();
+      enviarApi({ acao: 'salvarFinanceiro', financeiro: item });
+      renderAll();
+    }
+
+    function excluirLancamentoFin(id) {
+      if (!confirm('Deseja excluir este lançamento financeiro?')) return;
+      state.financeiro = state.financeiro.filter(f => f.id !== id);
+      salvarLocal();
+      toast('Lançamento excluído!');
+      enviarApi({ acao: 'excluirFinanceiro', id });
+      renderAll();
+    }
+
+    function getFinanceiroFiltrado() {
+      const filtroData = document.getElementById('filtroDataFinanceiro')?.value || '';
+      if (!filtroData) return state.financeiro;
+      return state.financeiro.filter(f => extrairDataISO(f) === filtroData);
+    }
+
+    function getResumoFinanceiro(lista = state.financeiro) {
+      const entradas = lista.filter(f => f.tipo === 'entrada').reduce((s, f) => s + Number(f.valor || 0), 0);
+      const saidas = lista.filter(f => f.tipo === 'saida').reduce((s, f) => s + Number(f.valor || 0), 0);
+      return { entradas, saidas, saldo: entradas - saidas };
+    }
+
+    function limparFiltroFinanceiro() {
+      document.getElementById('filtroDataFinanceiro').value = '';
+      renderFinanceiro();
+    }
+
+    function copiarResumoCaixa() {
+      const filtroData = document.getElementById('filtroDataFinanceiro').value;
+      const lista = getFinanceiroFiltrado();
+      const res = getResumoFinanceiro(lista);
+      const rotulo = filtroData ? ` (${filtroData})` : '';
+      const texto = `📊 Fechamento${rotulo} — ${state.config.nomeEstacionamento}\nEntradas: ${fmtBRL(res.entradas)}\nSaídas: ${fmtBRL(res.saidas)}\nSaldo: ${fmtBRL(res.saldo)}`;
+      if (navigator.clipboard) navigator.clipboard.writeText(texto);
+      toast('Resumo do caixa copiado!');
+    }
+
+    function renderFinanceiro() {
+      const lista = getFinanceiroFiltrado();
+      const res = getResumoFinanceiro(lista);
+      const filtroData = document.getElementById('filtroDataFinanceiro').value;
+
+      document.getElementById('balancoFinanceiro').innerHTML = `
+        <div class="total-line"><span>Período exibido:</span><strong>${filtroData || 'Todas as datas'}</strong></div>
+        <div class="total-line"><span>Total de Entradas:</span><strong style="color:var(--success);">${fmtBRL(res.entradas)}</strong></div>
+        <div class="total-line"><span>Total de Saídas:</span><strong style="color:var(--danger);">${fmtBRL(res.saidas)}</strong></div>
+        <div class="total-line total-final"><span>Saldo Líquido:</span><span>${fmtBRL(res.saldo)}</span></div>
+      `;
+
+      document.getElementById('tabelaFinanceiro').innerHTML = lista.length ? lista.map(f => `
+        <tr>
+          <td>${f.dataHora || f.data || '-'}</td>
+          <td><span class="badge ${f.tipo === 'entrada' ? 'badge-open' : 'badge-closed'}">${f.tipo === 'entrada' ? 'Entrada' : 'Saída'}</span></td>
+          <td>${f.categoria}</td>
+          <td>${f.descricao || '-'}</td>
+          <td>${f.meio}</td>
+          <td><strong>${fmtBRL(f.valor)}</strong></td>
+          <td class="no-print">
+            <div class="actions-inline">
+              <button class="btn btn-outline btn-sm" onclick="editarLancamentoFin('${f.id}')">✏️</button>
+              <button class="btn btn-danger btn-sm" onclick="excluirLancamentoFin('${f.id}')">🗑️</button>
+            </div>
+          </td>
+        </tr>
+      `).join('') : `<tr><td colspan="7" class="muted">Nenhum lançamento encontrado${filtroData ? ` para ${filtroData}` : ''}.</td></tr>`;
+    }
+
+    // --- DASHBOARD & VAGAS ---
+    function renderDashboard() {
+      const res = getResumoFinanceiro();
+      const noPatio = state.patio.filter(t => t.status === 'no_patio').length;
+      const totalVagas = Number(state.config.totalVagas || 45);
+      const livres = Math.max(0, totalVagas - noPatio);
+
+      document.getElementById('dashCardsResumo').innerHTML = `
+        <div class="card"><span class="muted">Ocupação do Pátio</span><strong style="font-size:1.25rem; color:var(--primary);">${noPatio} / ${totalVagas} vagas (${livres} livres)</strong></div>
+        <div class="card"><span class="muted">Mensalistas Ativos</span><strong style="font-size:1.25rem; color:var(--accent);">${state.mensalistas.filter(m => m.status === 'ativo').length} cadastrados</strong></div>
+        <div class="card"><span class="muted">Saldo Financeiro</span><strong style="font-size:1.25rem; color:var(--success);">${fmtBRL(res.saldo)}</strong></div>
+      `;
+
+      const totRotativo = state.financeiro
+        .filter(f => f.tipo === 'entrada' && String(f.categoria || '').toLowerCase().includes('rotativo'))
+        .reduce((s, f) => s + Number(f.valor || 0), 0);
+      const totMensalidade = state.financeiro
+        .filter(f => f.tipo === 'entrada' && String(f.categoria || '').toLowerCase().includes('mensal'))
+        .reduce((s, f) => s + Number(f.valor || 0), 0);
+      const totOutros = Math.max(0, res.entradas - totRotativo - totMensalidade);
+      const maxOrig = Math.max(totRotativo, totMensalidade, totOutros, 1);
+
+      document.getElementById('graficoOrigem').innerHTML = [
+        { label: 'Estacionamento Rotativo', val: totRotativo },
+        { label: 'Mensalistas', val: totMensalidade },
+        { label: 'Outras Entradas', val: totOutros }
+      ].map(b => `
+        <div class="bar-row">
+          <div class="bar-label"><span>${b.label}</span><span>${fmtBRL(b.val)}</span></div>
+          <div class="bar-track"><div class="bar-fill" style="width:${Math.round((b.val / maxOrig) * 100)}%;"></div></div>
+        </div>
+      `).join('');
+
+      const maxFin = Math.max(res.entradas, res.saidas, 1);
+      document.getElementById('graficoFinancas').innerHTML = `
+        <div class="bar-row">
+          <div class="bar-label"><span>Entradas</span><span>${fmtBRL(res.entradas)}</span></div>
+          <div class="bar-track"><div class="bar-fill" style="width:${Math.round((res.entradas / maxFin) * 100)}%;"></div></div>
+        </div>
+        <div class="bar-row">
+          <div class="bar-label"><span>Saídas</span><span>${fmtBRL(res.saidas)}</span></div>
+          <div class="bar-track"><div class="bar-fill expense" style="width:${Math.round((res.saidas / maxFin) * 100)}%;"></div></div>
+        </div>
+      `;
+    }
+
+    // --- TARIFAS & REGRAS (CRUD) ---
+    function editarTarifa(id) {
+      const t = state.tarifas.find(x => x.id === id);
+      if (!t) return;
+      document.getElementById('editTarifaId').value = t.id;
+      document.getElementById('trNome').value = t.nome;
+      document.getElementById('trModo').value = t.modo;
+      document.getElementById('trValorBase').value = t.valorBase;
+      document.getElementById('trValorAdicional').value = t.valorAdicional;
+      document.getElementById('trTolerancia').value = t.tolerancia;
+      document.getElementById('tituloFormTarifa').textContent = '✏️ Editando Tarifa';
+      document.getElementById('btnSubmitTarifa').textContent = 'Salvar Alterações';
+      document.getElementById('btnCancelarEditTarifa').style.display = 'inline-flex';
+    }
+
+    function cancelarEdicaoTarifa() {
+      document.getElementById('editTarifaId').value = '';
+      document.getElementById('trNome').value = '';
+      document.getElementById('trValorBase').value = '10.00';
+      document.getElementById('trValorAdicional').value = '5.00';
+      document.getElementById('trTolerancia').value = '15';
+      document.getElementById('tituloFormTarifa').textContent = '🏷️ Cadastrar Tabela de Preço / Tarifa';
+      document.getElementById('btnSubmitTarifa').textContent = 'Salvar Tarifa';
+      document.getElementById('btnCancelarEditTarifa').style.display = 'none';
+    }
+
+    function salvarTarifa(e) {
+      e.preventDefault();
+      const editId = document.getElementById('editTarifaId').value;
+      const tr = {
+        id: editId || ('TR-' + Date.now().toString().slice(-4)),
+        nome: document.getElementById('trNome').value.trim(),
+        modo: document.getElementById('trModo').value,
+        valorBase: Number(document.getElementById('trValorBase').value || 0),
+        valorAdicional: Number(document.getElementById('trValorAdicional').value || 0),
+        tolerancia: Number(document.getElementById('trTolerancia').value || 0)
+      };
+      if (editId) {
+        const idx = state.tarifas.findIndex(x => x.id === editId);
+        if (idx >= 0) state.tarifas[idx] = tr;
+        toast('Tarifa atualizada!');
+      } else {
+        state.tarifas.push(tr);
+        toast('Tarifa salva!');
+      }
+      salvarLocal();
+      cancelarEdicaoTarifa();
+      enviarApi({ acao: 'salvarTarifa', tarifa: tr });
+      renderAll();
+    }
+
+    function excluirTarifa(id) {
+      if (!confirm('Deseja excluir esta tarifa?')) return;
+      state.tarifas = state.tarifas.filter(x => x.id !== id);
+      salvarLocal();
+      toast('Tarifa excluída!');
+      enviarApi({ acao: 'excluirTarifa', id });
+      renderAll();
+    }
+
+    function adicionarRegra(e) {
+      e.preventDefault();
+      const texto = document.getElementById('novaRegraTexto').value.trim();
+      if (!texto) return;
+      const regra = { id: 'RG-' + Date.now().toString().slice(-4), texto };
+      state.regras.push(regra);
+      salvarLocal();
+      document.getElementById('novaRegraTexto').value = '';
+      toast('Regra adicionada!');
+      enviarApi({ acao: 'salvarRegra', regra });
+      renderTarifasCrud();
+    }
+
+    function excluirRegra(id) {
+      if (!confirm('Deseja excluir esta regra?')) return;
+      state.regras = state.regras.filter(r => r.id !== id);
+      salvarLocal();
+      toast('Regra excluída!');
+      enviarApi({ acao: 'excluirRegra', id });
+      renderTarifasCrud();
+    }
+
+    function renderTarifasCrud() {
+      document.getElementById('listaCrudTarifas').innerHTML = state.tarifas.length ? state.tarifas.map(t => `
+        <div class="list-row">
+          <div>
+            <strong>${t.nome}</strong> <span class="badge badge-info">${t.modo}</span>
+            <div class="muted">Base: ${fmtBRL(t.valorBase)} • Adic./h: ${fmtBRL(t.valorAdicional)} • Tol.: ${t.tolerancia} min</div>
+          </div>
+          <div class="actions-inline">
+            <button class="btn btn-outline btn-sm" onclick="editarTarifa('${t.id}')">✏️</button>
+            <button class="btn btn-danger btn-sm" onclick="excluirTarifa('${t.id}')">🗑️</button>
+          </div>
+        </div>
+      `).join('') : `<div class="muted">Nenhuma tarifa cadastrada.</div>`;
+
+      document.getElementById('listaCrudRegras').innerHTML = state.regras.length ? state.regras.map(r => `
+        <div class="list-row">
+          <span>${r.texto}</span>
+          <button class="btn btn-danger btn-sm" onclick="excluirRegra('${r.id}')">🗑️</button>
+        </div>
+      `).join('') : `<div class="muted">Nenhuma regra cadastrada.</div>`;
+    }
+
+    // --- CONFIGURAÇÃO DA URL DA API & SINCRONIZAÇÃO ---
+    function carregarCamposConfig() {
+      document.getElementById('cfgNomeEstacionamento').value = state.config.nomeEstacionamento;
+      document.getElementById('cfgTotalVagas').value = state.config.totalVagas;
+      document.getElementById('cfgApiUrl').value = state.config.apiUrl;
+      document.getElementById('nomeEstacionamento').textContent = state.config.nomeEstacionamento;
+      document.getElementById('statusApiHeader').textContent = state.config.apiUrl
+        ? 'Conectado à API do Google Planilhas'
+        : 'Modo Local • Configure a URL da API na aba Config & API';
+    }
+
+    function salvarConfigApi() {
+      state.config.nomeEstacionamento = document.getElementById('cfgNomeEstacionamento').value.trim() || 'Estacionamento';
+      state.config.totalVagas = Math.max(1, Number(document.getElementById('cfgTotalVagas').value || 45));
+      state.config.apiUrl = document.getElementById('cfgApiUrl').value.trim();
+      salvarLocal();
+      carregarCamposConfig();
+      toast('Configurações salvas!');
+      enviarApi({ acao: 'salvarConfig', config: state.config });
+    }
+
+    async function enviarApi(payload) {
+      if (!state.config.apiUrl) return;
+      try {
+        await fetch(state.config.apiUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify(payload)
+        });
+      } catch (err) {
+        console.error(err);
+      }
+    }
+
+    async function inicializarColunasPlanilha() {
+      if (!state.config.apiUrl) return toast('Cole a URL da API primeiro.');
+      try {
+        const res = await fetch(state.config.apiUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({ acao: 'setupColunas' })
+        });
+        const json = await res.json();
+        toast(json.ok ? 'Colunas criadas/verificadas na planilha!' : (json.error || 'Erro ao criar colunas'));
+      } catch {
+        toast('Falha ao comunicar com a API.');
+      }
+    }
+
+    async function sincronizarPlanilha(mostrarAviso = false) {
+      if (!state.config.apiUrl) {
+        if (mostrarAviso) toast('Configure a URL da API na aba Config & API.');
+        return;
+      }
+      try {
+        const res = await fetch(`${state.config.apiUrl}?acao=lerTudo`);
+        const json = await res.json();
+        if (json.ok && json.dados) {
+          if (Array.isArray(json.dados.patio)) state.patio = json.dados.patio;
+          if (Array.isArray(json.dados.mensalistas)) state.mensalistas = json.dados.mensalistas;
+          if (Array.isArray(json.dados.financeiro)) state.financeiro = json.dados.financeiro;
+          if (Array.isArray(json.dados.tarifas) && json.dados.tarifas.length) state.tarifas = json.dados.tarifas;
+          if (Array.isArray(json.dados.regras) && json.dados.regras.length) state.regras = json.dados.regras;
+          if (json.dados.config && json.dados.config.nomeEstacionamento) {
+            state.config.nomeEstacionamento = json.dados.config.nomeEstacionamento;
+            if (json.dados.config.totalVagas) state.config.totalVagas = Number(json.dados.config.totalVagas);
+          }
+          if (!ticketSelecionado && state.patio[0]) ticketSelecionado = state.patio[0].id;
+          salvarLocal();
+          renderAll();
+          if (mostrarAviso) toast('Dados sincronizados com a planilha!');
+        }
+      } catch {
+        if (mostrarAviso) toast('Erro ao sincronizar com a planilha.');
+      }
+    }
+
+    function renderHeaderKpis() {
+      const noPatio = state.patio.filter(t => t.status === 'no_patio').length;
+      const livres = Math.max(0, Number(state.config.totalVagas || 45) - noPatio);
+      const res = getResumoFinanceiro();
+      document.getElementById('headerKpis').innerHTML = `
+        <span class="kpi-pill">🚗 No Pátio: ${noPatio} (${livres} livres)</span>
+        <span class="kpi-pill">🪪 Mensalistas: ${state.mensalistas.length}</span>
+        <span class="kpi-pill">💰 Saldo: ${fmtBRL(res.saldo)}</span>
+      `;
+    }
+
+    function renderAll() {
+      carregarCamposConfig();
+      atualizarBotaoSom();
+      popularSelectTarifas();
+      renderHeaderKpis();
+      renderPatio();
+      renderMensalistas();
+      renderDashboard();
+      renderFinanceiro();
+      renderTarifasCrud();
+    }
+
+    document.getElementById('ptEntrada').value = agoraDateTimeLocal();
+    document.getElementById('msVencimento').value = proximoMesISO();
+    document.getElementById('finData').value = hojeISO();
+    renderAll();
+    if (state.config.apiUrl) sincronizarPlanilha(false);
+  </script>
+</body>
+</html>
+
+ 
