@@ -395,8 +395,8 @@
       <div class="brand">
         <div class="brand-badge">🅿️</div>
         <div>
-          <h1 id="nomeEstacionamento">Estacionamento Central Park</h1>
-          <p id="statusApiHeader">Modo Local • Configure a URL da API na aba Config & API</p>
+          <h1 id="nomeEstacionamento">Estacionamento</h1>
+          <p id="statusApiHeader">Aguardando API da Planilha</p>
         </div>
       </div>
 
@@ -837,77 +837,44 @@
       return limpa || '-';
     }
 
-    const seedState = {
+    // Sem dados locais de amostra: tudo parte vazio e é alimentado pela planilha / cadastros reais
+    const emptyState = {
       config: {
-        nomeEstacionamento: 'Estacionamento Central Park',
+        nomeEstacionamento: 'Estacionamento',
         totalVagas: 45,
         apiUrl: '',
         somAtivo: true
       },
-      tarifas: [
-        { id: 'TR-1', nome: 'Carro Rotativo', modo: 'hora', valorBase: 10.00, valorAdicional: 5.00, tolerancia: 15 },
-        { id: 'TR-2', nome: 'Moto Rotativo', modo: 'hora', valorBase: 6.00, valorAdicional: 3.00, tolerancia: 15 },
-        { id: 'TR-3', nome: 'Diária / Pernoite', modo: 'fixo', valorBase: 35.00, valorAdicional: 0, tolerancia: 0 },
-        { id: 'TR-4', nome: 'Mensalista / Convênio', modo: 'isento', valorBase: 0, valorAdicional: 0, tolerancia: 0 }
-      ],
-      regras: [
-        { id: 'RG-1', texto: 'Tolerância de 15 minutos apenas para embarque/desembarque rápido.' },
-        { id: 'RG-2', texto: 'Não deixe objetos de valor visíveis no interior do veículo.' },
-        { id: 'RG-3', texto: 'Mensalistas devem manter a mensalidade em dia até a data de vencimento.' }
-      ],
-      patio: [
-        {
-          id: 'TK-101',
-          placa: 'ABC-1D23',
-          modelo: 'HB20 Branco',
-          tarifaId: 'TR-1',
-          vaga: 'Vaga 04',
-          cliente: 'Ricardo Mendes • (12) 99666-3344',
-          entrada: `${hojeISO()}T08:30`,
-          saida: '',
-          status: 'no_patio',
-          pagamento: 'PIX',
-          valorCobrado: 0
-        }
-      ],
-      mensalistas: [
-        {
-          id: 'MS-101',
-          nome: 'Fernanda Costa',
-          telefone: '(12) 99777-1122',
-          placa: 'XYZ-9K88',
-          veiculo: 'Corolla Prata',
-          tipoVaga: 'Vaga Fixa Numerada',
-          valor: 180.00,
-          vencimento: proximoMesISO(),
-          status: 'ativo',
-          obs: 'Vaga 01 • Horário comercial'
-        }
-      ],
-      financeiro: [
-        { id: 'FN-101', data: hojeISO(), dataHora: `${hojeISO()} 08:15`, tipo: 'entrada', categoria: 'Mensalidade', descricao: 'Mensalidade Fernanda Costa (XYZ-9K88)', meio: 'PIX', valor: 180.00 },
-        { id: 'FN-102', data: hojeISO(), dataHora: `${hojeISO()} 09:00`, tipo: 'saida', categoria: 'Manutenção', descricao: 'Lâmpadas e sinalização', meio: 'Dinheiro', valor: 45.00 }
-      ]
+      tarifas: [],
+      regras: [],
+      patio: [],
+      mensalistas: [],
+      financeiro: []
     };
 
-    let state = carregarLocal();
+    let state = carregarEstadoInicial();
     let ticketSelecionado = state.patio[0]?.id || null;
     let audioCtx = null;
     let entradaEditadaManualmente = false;
     let dadosClienteLink = lerDadosClienteDaUrl();
 
-    function carregarLocal() {
+    function carregarEstadoInicial() {
       try {
         const raw = localStorage.getItem(STORAGE_KEY);
-        if (!raw) return structuredClone(seedState);
+        if (!raw) return structuredClone(emptyState);
         const parsed = JSON.parse(raw);
         return {
-          ...structuredClone(seedState),
+          ...structuredClone(emptyState),
           ...parsed,
-          config: { ...structuredClone(seedState.config), ...(parsed.config || {}) }
+          config: { ...structuredClone(emptyState.config), ...(parsed.config || {}) },
+          tarifas: Array.isArray(parsed.tarifas) ? parsed.tarifas : [],
+          regras: Array.isArray(parsed.regras) ? parsed.regras : [],
+          patio: Array.isArray(parsed.patio) ? parsed.patio : [],
+          mensalistas: Array.isArray(parsed.mensalistas) ? parsed.mensalistas : [],
+          financeiro: Array.isArray(parsed.financeiro) ? parsed.financeiro : []
         };
       } catch {
-        return structuredClone(seedState);
+        return structuredClone(emptyState);
       }
     }
 
@@ -924,8 +891,8 @@
     }
 
     function gerarLinkClienteTicket(tk) {
-      const tarifa = state.tarifas.find(t => t.id === tk.tarifaId) || state.tarifas[0] || {
-        nome: 'Padrão', modo: 'hora', valorBase: 10, valorAdicional: 5, tolerancia: 15
+      const tarifa = state.tarifas.find(t => t.id === tk.tarifaId) || {
+        nome: 'Padrão', modo: 'hora', valorBase: 0, valorAdicional: 0, tolerancia: 0
       };
       const payload = {
         est: state.config.nomeEstacionamento,
@@ -952,7 +919,7 @@
       let binStr = '';
       bytes.forEach(b => { binStr += String.fromCharCode(b); });
       const encoded = encodeURIComponent(btoa(binStr));
-      return `${getBaseUrlApp()}?clienteTicket=${encoded}`;
+      return `${getBaseUrlApp()}?clienteTicket=${encoded}&t=${Date.now()}`;
     }
 
     function lerDadosClienteDaUrl() {
@@ -960,7 +927,6 @@
         const params = new URLSearchParams(window.location.search);
         let rawParam = params.get('clienteTicket');
 
-        // Caso o link venha colado no hash (#clienteTicket=...) ou como texto após ?
         if (!rawParam && window.location.hash) {
           const hashStr = window.location.hash.replace(/^#/, '');
           const hashParams = new URLSearchParams(hashStr.startsWith('?') ? hashStr.slice(1) : hashStr);
@@ -983,14 +949,14 @@
             apiUrl: params.get('apiUrl') || state.config.apiUrl || '',
             id: ticketIdParam || '',
             placa: (placaParam || '').toUpperCase(),
-            modelo: params.get('modelo') || 'Veículo',
+            modelo: params.get('modelo') || '',
             vaga: params.get('vaga') || '',
-            entrada: params.get('entrada') || agoraDateTimeLocal(),
+            entrada: params.get('entrada') || '',
             saida: '',
             status: 'no_patio',
             pagamento: 'PIX',
             valorCobrado: 0,
-            tarifa: { nome: 'Carro Rotativo', modo: 'hora', valorBase: 10, valorAdicional: 5, tolerancia: 15 }
+            tarifa: null
           };
         }
 
@@ -1006,7 +972,8 @@
       if (!apiUrlCliente) return;
 
       try {
-        const res = await fetch(`${apiUrlCliente}?acao=lerTudo`);
+        const urlConsulta = `${apiUrlCliente}${apiUrlCliente.includes('?') ? '&' : '?'}acao=lerTudo&_=${Date.now()}`;
+        const res = await fetch(urlConsulta, { cache: 'no-store' });
         const json = await res.json();
         if (!json.ok || !json.dados) return;
 
@@ -1044,10 +1011,12 @@
     }
 
     function calcularEstadiaCliente(dados) {
-      const tarifa = dados.tarifa || { nome: 'Padrão', modo: 'hora', valorBase: 10, valorAdicional: 5, tolerancia: 15 };
+      const tarifa = dados.tarifa || { nome: 'Padrão', modo: 'hora', valorBase: 0, valorAdicional: 0, tolerancia: 0 };
       const dtEntrada = parseDataHoraLocal(dados.entrada);
       const dtSaida = dados.saida ? parseDataHoraLocal(dados.saida) : new Date();
-      const diffMs = Math.max(0, dtSaida - dtEntrada);
+      const diffMs = (!Number.isNaN(dtEntrada.getTime()) && !Number.isNaN(dtSaida.getTime()))
+        ? Math.max(0, dtSaida - dtEntrada)
+        : 0;
       const totalMin = Math.floor(diffMs / 60000);
       const tempoTexto = formatarDuracaoHMS(diffMs);
 
@@ -1090,12 +1059,12 @@
       box.innerHTML = `
         <div class="card">
           <div class="card-title">
-            <span>🅿️ Ticket ${dadosClienteLink.id} — <span class="placa-tag">${dadosClienteLink.placa}</span></span>
+            <span>🅿️ Ticket ${dadosClienteLink.id || ''} — <span class="placa-tag">${dadosClienteLink.placa || '-'}</span></span>
             <span class="badge ${finalizado ? 'badge-info' : (parado ? 'badge-warn' : 'badge-open')}">
               ${finalizado ? 'Finalizado' : (parado ? 'Tempo Parado' : 'Estacionado')}
             </span>
           </div>
-          <div class="muted">🚘 ${dadosClienteLink.modelo} • 🏷️ ${est.tarifa.nome} ${dadosClienteLink.vaga ? `• 📍 ${dadosClienteLink.vaga}` : ''}</div>
+          <div class="muted">🚘 ${dadosClienteLink.modelo || '-'} • 🏷️ ${est.tarifa.nome} ${dadosClienteLink.vaga ? `• 📍 ${dadosClienteLink.vaga}` : ''}</div>
 
           <div class="total-box">
             <div class="total-line"><span>Entrada:</span><strong>${formatarDataHoraBrasilia(dadosClienteLink.entrada)}</strong></div>
@@ -1316,12 +1285,14 @@
     }
 
     function calcularEstadia(tk) {
-      const tarifa = state.tarifas.find(t => t.id === tk.tarifaId) || state.tarifas[0] || {
-        nome: 'Padrão', modo: 'hora', valorBase: 10, valorAdicional: 5, tolerancia: 15
+      const tarifa = state.tarifas.find(t => t.id === tk.tarifaId) || {
+        nome: 'Padrão', modo: 'hora', valorBase: 0, valorAdicional: 0, tolerancia: 0
       };
       const dtEntrada = parseDataHoraLocal(tk.entrada);
       const dtSaida = tk.saida ? parseDataHoraLocal(tk.saida) : new Date();
-      const diffMs = Math.max(0, dtSaida - dtEntrada);
+      const diffMs = (!Number.isNaN(dtEntrada.getTime()) && !Number.isNaN(dtSaida.getTime()))
+        ? Math.max(0, dtSaida - dtEntrada)
+        : 0;
       const totalMin = Math.floor(diffMs / 60000);
       const tempoTexto = formatarDuracaoHMS(diffMs);
 
@@ -2106,7 +2077,7 @@
       document.getElementById('nomeEstacionamento').textContent = state.config.nomeEstacionamento;
       document.getElementById('statusApiHeader').textContent = state.config.apiUrl
         ? 'Conectado à API do Google Planilhas'
-        : 'Modo Local • Configure a URL da API na aba Config & API';
+        : 'Aguardando API da Planilha (aba Config & API)';
     }
 
     function salvarConfigApi() {
@@ -2153,14 +2124,15 @@
         return;
       }
       try {
-        const res = await fetch(`${state.config.apiUrl}?acao=lerTudo`);
+        const urlConsulta = `${state.config.apiUrl}${state.config.apiUrl.includes('?') ? '&' : '?'}acao=lerTudo&_=${Date.now()}`;
+        const res = await fetch(urlConsulta, { cache: 'no-store' });
         const json = await res.json();
         if (json.ok && json.dados) {
           if (Array.isArray(json.dados.patio)) state.patio = json.dados.patio;
           if (Array.isArray(json.dados.mensalistas)) state.mensalistas = json.dados.mensalistas;
           if (Array.isArray(json.dados.financeiro)) state.financeiro = json.dados.financeiro;
-          if (Array.isArray(json.dados.tarifas) && json.dados.tarifas.length) state.tarifas = json.dados.tarifas;
-          if (Array.isArray(json.dados.regras) && json.dados.regras.length) state.regras = json.dados.regras;
+          if (Array.isArray(json.dados.tarifas)) state.tarifas = json.dados.tarifas;
+          if (Array.isArray(json.dados.regras)) state.regras = json.dados.regras;
           if (json.dados.config && json.dados.config.nomeEstacionamento) {
             state.config.nomeEstacionamento = json.dados.config.nomeEstacionamento;
             if (json.dados.config.totalVagas) state.config.totalVagas = Number(json.dados.config.totalVagas);
