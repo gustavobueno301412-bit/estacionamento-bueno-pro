@@ -1018,24 +1018,18 @@
       if (!tk) return;
       const est = calcularEstadia(tk);
       const isSaida = tk.status === 'finalizado';
-      const titulo = isSaida ? '✅ *COMPROVANTE DE SAÍDA*' : '🅿️ *COMPROVANTE DE ENTRADA*';
+      const titulo = isSaida ? '✅ *SAÍDA REGISTRADA*' : '🅿️ *ENTRADA REGISTRADA*';
       const linkCliente = gerarLinkClienteTicket(tk);
 
       const linhas = [
-        titulo,
-        `🏢 *${state.config.nomeEstacionamento}*`,
-        `🎫 Ticket: *${tk.id}*`,
-        `🚘 Placa: *${tk.placa}* (${tk.modelo})`,
-        tk.vaga ? `📍 Vaga: ${tk.vaga}` : '',
-        `🏷️ Tabela: ${est.tarifa.nome}`,
+        `${titulo} — *${state.config.nomeEstacionamento}*`,
+        `🎫 Ticket: *${tk.id}* • Placa: *${tk.placa}*`,
         `⏰ Entrada: ${tk.entrada.replace('T', ' ')}`,
-        isSaida ? `🚪 Saída: ${(tk.saida || '').replace('T', ' ')}` : '',
-        `⏳ Permanência: ${est.tempoTexto}`,
         isSaida
-          ? `💰 Valor Pago: *${fmtBRL(est.valor)}* (${tk.pagamento || 'PIX'})`
-          : `💵 Valor Estimado Atual: *${fmtBRL(est.valor)}*`,
-        `📱 Acompanhe seu tempo e valor por aqui: ${linkCliente}`
-      ].filter(Boolean);
+          ? `💰 Valor Pago: *${fmtBRL(est.valor)}* (${est.tempoTexto})`
+          : `💵 Estimado: *${fmtBRL(est.valor)}* (${est.tempoTexto})`,
+        `📱 Acompanhe ao vivo: ${linkCliente}`
+      ];
 
       abrirWhatsApp(tk.cliente, linhas.join('\n'));
     }
@@ -1045,16 +1039,13 @@
       if (!m) return;
       const vencido = m.vencimento < hojeISO();
       const abertura = vencido
-        ? `⚠️ Olá *${m.nome}*, passando para lembrar que sua mensalidade do estacionamento venceu em *${m.vencimento}*.`
-        : `👋 Olá *${m.nome}*, segue o lembrete da sua mensalidade do estacionamento com vencimento em *${m.vencimento}*.`;
+        ? `⚠️ Olá *${m.nome}*, sua mensalidade venceu em *${m.vencimento}*.`
+        : `👋 Olá *${m.nome}*, lembrete da mensalidade com vencimento em *${m.vencimento}*.`;
 
       const mensagem = [
         abertura,
-        `🏢 *${state.config.nomeEstacionamento}*`,
-        `🚘 Veículo/Placa: *${m.veiculo}* (*${m.placa}*)`,
-        `🅿️ Tipo de Vaga: ${m.tipoVaga}`,
-        `💰 Valor Mensal: *${fmtBRL(m.valor)}*`,
-        `Se já realizou o pagamento, desconsidere esta mensagem. Obrigado!`
+        `🏢 *${state.config.nomeEstacionamento}* • Placa: *${m.placa}*`,
+        `💰 Valor Mensal: *${fmtBRL(m.valor)}*`
       ].join('\n');
 
       abrirWhatsApp(m.telefone, mensagem);
