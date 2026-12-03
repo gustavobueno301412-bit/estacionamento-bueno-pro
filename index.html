@@ -990,7 +990,7 @@
       if (elValor) elValor.textContent = fmtBRL(est.valor);
     }
 
-    // --- WHATSAPP HELPERS ---
+    // --- WHATSAPP HELPERS (PC + CELULAR + EMOJIS LIMPOS) ---
     function formatarFoneWhatsApp(raw) {
       let digits = String(raw || '').replace(/\D/g, '');
       if (!digits) return '';
@@ -1000,17 +1000,59 @@
       return digits;
     }
 
+    function isDispositivoMovel() {
+      return /Android|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent || '');
+    }
+
+    function normalizarTextoWhatsApp(texto) {
+      // Garante UTF-8 válido e remove eventuais caracteres de substituição corrompidos
+      return String(texto || '').replace(/\uFFFD/g, '');
+    }
+
     function abrirWhatsApp(telefoneRaw, mensagem) {
       let fone = formatarFoneWhatsApp(telefoneRaw);
       if (!fone) {
         const digitado = prompt('Digite o WhatsApp com DDD (ex: 12999999999):') || '';
         fone = formatarFoneWhatsApp(digitado);
       }
-      const textoCodificado = encodeURIComponent(mensagem);
+
+      const textoLimpo = normalizarTextoWhatsApp(mensagem);
+      const textoCodificado = encodeURIComponent(textoLimpo);
+
+      // No computador usa WhatsApp Web diretamente; no celular usa API padrão que abre o app nativo
+      const baseWpp = isDispositivoMovel()
+        ? 'https://api.whatsapp.com/send'
+        : 'https://web.whatsapp.com/send';
+
       const url = fone
-        ? `https://wa.me/${fone}?text=${textoCodificado}`
-        : `https://wa.me/?text=${textoCodificado}`;
-      window.open(url, '_blank', 'noopener,noreferrer');
+        ? `${baseWpp}?phone=${fone}&text=${textoCodificado}`
+        : `${baseWpp}?text=${textoCodificado}`;
+
+      const janela = window.open(url, '_blank', 'noopener,noreferrer');
+
+      if (!janela && navigator.clipboard) {
+        navigator.clipboard.writeText(textoLimpo).catch(() => {});
+        toast('Pop-up bloqueado no PC: mensagem copiada! Abra o WhatsApp Web e cole.');
+      } else {
+        toast(isDispositivoMovel() ? 'Abrindo WhatsApp...' : 'Abrindo WhatsApp Web...');
+      }
+    }
+
+    function formatarDataHoraBonita(dtStr) {
+      if (!dtStr) return '-';
+      const limpa = String(dtStr).replace('T', ' ');
+      const parts = limpa.split(' ');
+      if (parts.length === 2 && /^\d{4}-\d{2}-\d{2}$/.test(parts[0])) {
+        const [ano, mes, dia] = parts[0].split('-');
+        return `${dia}/${mes}/${ano} às ${parts[1].slice(0, 5)}`;
+      }
+      return limpa;
+    }
+
+    function formatarDataBR(isoStr) {
+      if (!isoStr || !/^\d{4}-\d{2}-\d{2}$/.test(String(isoStr))) return isoStr || '-';
+      const [ano, mes, dia] = String(isoStr).split('-');
+      return `${dia}/${mes}/${ano}`;
     }
 
     function enviarComprovanteWhatsApp(ticketId) {
@@ -1018,17 +1060,28 @@
       if (!tk) return;
       const est = calcularEstadia(tk);
       const isSaida = tk.status === 'finalizado';
-      const titulo = isSaida ? '✅ *SAÍDA REGISTRADA*' : '🅿️ *ENTRADA REGISTRADA*';
       const linkCliente = gerarLinkClienteTicket(tk);
 
+      const cabecalho = isSaida
+        ? `✅ *COMPROVANTE DE SAÍDA*\n🏢 *${state.config.nomeEstacionamento}*`
+        : `🅿️ *TICKET DE ESTACIONAMENTO*\n🏢 *${state.config.nomeEstacionamento}*`;
+
       const linhas = [
-        `${titulo} — *${state.config.nomeEstacionamento}*`,
-        `🎫 Ticket: *${tk.id}* • Placa: *${tk.placa}*`,
-        `⏰ Entrada: ${tk.entrada.replace('T', ' ')}`,
+        cabecalho,
+        `━━━━━━━━━━━━━━━━━━━━`,
+        `🎫 *Ticket:* ${tk.id}`,
+        `🚘 *Veículo:* ${tk.modelo} • *Placa:* *${tk.placa}*`,
+        ...(tk.vaga ? [`📍 *Vaga:* ${tk.vaga}`] : []),
+        `🏷️ *Tarifa:* ${est.tarifa.nome}`,
+        `🕒 *Entrada:* ${formatarDataHoraBonita(tk.entrada)}`,
+        ...(isSaida && tk.saida ? [`🏁 *Saída:* ${formatarDataHoraBonita(tk.saida)}`] : []),
+        `⏱️ *Permanência:* ${est.tempoTexto}`,
         isSaida
-          ? `💰 Valor Pago: *${fmtBRL(est.valor)}* (${est.tempoTexto})`
-          : `💵 Estimado: *${fmtBRL(est.valor)}* (${est.tempoTexto})`,
-        `📱 Acompanhe ao vivo: ${linkCliente}`
+          ? `💳 *Pagamento:* ${tk.pagamento || 'PIX'}\n💰 *Valor Pago:* *${fmtBRL(est.valor)}*`
+          : `💵 *Valor Estimado:* *${fmtBRL(est.valor)}*`,
+        `━━━━━━━━━━━━━━━━━━━━`,
+        `📱 *Acompanhe seu ticket ao vivo:*`,
+        linkCliente
       ];
 
       abrirWhatsApp(tk.cliente, linhas.join('\n'));
@@ -1038,14 +1091,21 @@
       const m = state.mensalistas.find(x => x.id === mensalistaId);
       if (!m) return;
       const vencido = m.vencimento < hojeISO();
-      const abertura = vencido
-        ? `⚠️ Olá *${m.nome}*, sua mensalidade venceu em *${m.vencimento}*.`
-        : `👋 Olá *${m.nome}*, lembrete da mensalidade com vencimento em *${m.vencimento}*.`;
+      const dataFmt = formatarDataBR(m.vencimento);
+
+      const saudacao = vencido
+        ? `⚠️ *AVISO DE MENSALIDADE VENCIDA*\nOlá *${m.nome}*, sua mensalidade venceu em *${dataFmt}*.`
+        : `🔔 *LEMBRETE DE MENSALIDADE*\nOlá *${m.nome}*, lembrete da sua mensalidade com vencimento em *${dataFmt}*.`;
 
       const mensagem = [
-        abertura,
-        `🏢 *${state.config.nomeEstacionamento}* • Placa: *${m.placa}*`,
-        `💰 Valor Mensal: *${fmtBRL(m.valor)}*`
+        saudacao,
+        `━━━━━━━━━━━━━━━━━━━━`,
+        `🏢 *Estacionamento:* ${state.config.nomeEstacionamento}`,
+        `🚘 *Veículo:* ${m.veiculo} • *Placa:* *${m.placa}*`,
+        `🅿️ *Vaga:* ${m.tipoVaga}`,
+        `💰 *Valor Mensal:* *${fmtBRL(m.valor)}*`,
+        `━━━━━━━━━━━━━━━━━━━━`,
+        `Qualquer dúvida ou comprovante, estamos à disposição!`
       ].join('\n');
 
       abrirWhatsApp(m.telefone, mensagem);
