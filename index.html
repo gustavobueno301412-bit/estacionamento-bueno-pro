@@ -1088,15 +1088,16 @@
 
     function calcularEstadiaCliente(dados) {
       const tarifa = dados.tarifa || { nome: 'Padrão', modo: 'hora', valorBase: 0, valorAdicional: 0, tolerancia: 0 };
+      const finalizado = dados.status === 'finalizado';
       const dtEntrada = parseDataHoraLocal(dados.entrada);
       const dtSaida = dados.saida ? parseDataHoraLocal(dados.saida) : new Date();
       const diffMs = (!Number.isNaN(dtEntrada.getTime()) && !Number.isNaN(dtSaida.getTime()))
         ? Math.max(0, dtSaida - dtEntrada)
         : 0;
       const totalMin = Math.floor(diffMs / 60000);
-      const tempoTexto = formatarDuracaoHMS(diffMs);
+      const tempoTexto = finalizado ? '00:00:00' : formatarDuracaoHMS(diffMs);
 
-      if (dados.status === 'finalizado') {
+      if (finalizado) {
         return { tarifa, totalMin, tempoTexto, valor: Number(dados.valorCobrado || 0) };
       }
       if (tarifa.modo === 'isento') {
