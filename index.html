@@ -882,7 +882,7 @@
       localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
     }
 
-    // --- LINK E VISÃO DO CLIENTE VIA WHATSAPP (URL FIXA DO GITHUB + VALOR DO TICKET) ---
+    // --- LINK E VISÃO DO CLIENTE VIA WHATSAPP (URL FIXA DO GITHUB + TICKET + API) ---
     function getBaseUrlApp() {
       const host = String(window.location.hostname || '').toLowerCase();
       if (host.includes('github.io') || host === 'gustavobueno301412-bit.github.io') {
@@ -902,10 +902,29 @@
       salvarLocal();
     }
 
+    function codificarBase64Url(str) {
+      const bytes = new TextEncoder().encode(String(str || ''));
+      let binStr = '';
+      bytes.forEach(b => { binStr += String.fromCharCode(b); });
+      return btoa(binStr).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    }
+
+    function decodificarBase64Url(b64) {
+      if (!b64) return '';
+      const limpa = decodeURIComponent(String(b64)).trim().replace(/-/g, '+').replace(/_/g, '/');
+      const pad = limpa.length % 4 ? '='.repeat(4 - (limpa.length % 4)) : '';
+      const binStr = atob(limpa + pad);
+      const bytes = new Uint8Array(binStr.length);
+      for (let i = 0; i < binStr.length; i++) bytes[i] = binStr.charCodeAt(i);
+      return new TextDecoder().decode(bytes);
+    }
+
     function gerarLinkClienteTicket(tk) {
       registrarTicketNoEstado(tk);
       const codTicket = encodeURIComponent(String(tk.id || '').trim());
-      return `${GITHUB_PAGES_URL}?ticket=${codTicket}&v=${Date.now()}#ticket=${codTicket}`;
+      const apiAtual = String(state.config.apiUrl || '').trim();
+      const apiParam = apiAtual ? `&api=${encodeURIComponent(codificarBase64Url(apiAtual))}` : '';
+      return `${GITHUB_PAGES_URL}?ticket=${codTicket}${apiParam}&v=${Date.now()}#ticket=${codTicket}`;
     }
 
     function lerDadosClienteDaUrl() {
@@ -922,6 +941,26 @@
           ''
         ).trim();
 
+        const apiEncodedParam = (
+          params.get('api') ||
+          params.get('apiUrl') ||
+          hashParams.get('api') ||
+          hashParams.get('apiUrl') ||
+          ''
+        ).trim();
+
+        let apiUrlExtraida = state.config.apiUrl || '';
+        if (apiEncodedParam) {
+          if (/^https?:\/\//i.test(apiEncodedParam)) {
+            apiUrlExtraida = apiEncodedParam;
+          } else {
+            try {
+              const decApi = decodificarBase64Url(apiEncodedParam);
+              if (/^https?:\/\//i.test(decApi)) apiUrlExtraida = decApi;
+            } catch {}
+          }
+        }
+
         const placaParam = (params.get('placa') || hashParams.get('placa') || '').trim().toUpperCase();
 
         if (ticketIdParam || placaParam) {
@@ -936,7 +975,7 @@
 
           return {
             est: state.config.nomeEstacionamento || 'Estacionamento',
-            apiUrl: state.config.apiUrl || '',
+            apiUrl: apiUrlExtraida,
             id: ticketRegistrado?.id || ticketIdParam,
             placa: ticketRegistrado?.placa || placaParam,
             modelo: ticketRegistrado?.modelo || '',
@@ -952,11 +991,9 @@
 
         const rawParam = params.get('clienteTicket') || hashParams.get('clienteTicket');
         if (rawParam) {
-          const binStr = atob(decodeURIComponent(rawParam));
-          const bytes = new Uint8Array(binStr.length);
-          for (let i = 0; i < binStr.length; i++) bytes[i] = binStr.charCodeAt(i);
-          const jsonStr = new TextDecoder().decode(bytes);
+          const jsonStr = decodificarBase64Url(rawParam);
           const dec = JSON.parse(jsonStr);
+          if (!dec.apiUrl && apiUrlExtraida) dec.apiUrl = apiUrlExtraida;
           if (dec && dec.id) registrarTicketNoEstado(dec);
           return dec;
         }
@@ -982,13 +1019,21 @@
       aplicarModoClienteNaTela();
 
       const apiUrlCliente = dadosClienteLink.apiUrl || state.config.apiUrl || '';
-      if (!apiUrlCliente) return;
+      if (!apiUrlCliente) {
+        document.getElementById('statusApiHeader').textContent = 'Acompanhamento do Cliente • Sem URL da API no link';
+        return;
+      }
+
+      document.getElementById('statusApiHeader').textContent = 'Acompanhamento do Cliente • Atualizando da planilha...';
 
       try {
         const urlConsulta = `${apiUrlCliente}${apiUrlCliente.includes('?') ? '&' : '?'}acao=lerTudo&_=${Date.now()}`;
         const res = await fetch(urlConsulta, { cache: 'no-store' });
         const json = await res.json();
-        if (!json.ok || !json.dados) return;
+        if (!json.ok || !json.dados) {
+          document.getElementById('statusApiHeader').textContent = 'Acompanhamento do Cliente • Conectado à Planilha';
+          return;
+        }
 
         const listaPatio = Array.isArray(json.dados.patio) ? json.dados.patio : [];
         const tkPlanilha = listaPatio.find(t =>
@@ -1032,10 +1077,13 @@
             pagamento: dadosClienteLink.pagamento,
             valorCobrado: dadosClienteLink.valorCobrado
           });
-
-          renderVisaoCliente();
         }
-      } catch {}
+
+        document.getElementById('statusApiHeader').textContent = 'Acompanhamento do Cliente • Ao Vivo com a Planilha';
+        renderVisaoCliente();
+      } catch {
+        document.getElementById('statusApiHeader').textContent = 'Acompanhamento do Cliente • Conectado à Planilha';
+      }
     }
 
     function calcularEstadiaCliente(dados) {
@@ -1073,10 +1121,6 @@
       if (dadosClienteLink.est) {
         document.getElementById('nomeEstacionamento').textContent = dadosClienteLink.est;
       }
-      const temApi = Boolean(dadosClienteLink.apiUrl || state.config.apiUrl);
-      document.getElementById('statusApiHeader').textContent = temApi
-        ? 'Acompanhamento do Cliente • Conectado à Planilha'
-        : 'Acompanhamento do Cliente em Tempo Real';
 
       const est = calcularEstadiaCliente(dadosClienteLink);
       const finalizado = dadosClienteLink.status === 'finalizado';
@@ -1379,7 +1423,7 @@
     setInterval(atualizarCronometrosAoVivo, 1000);
     setInterval(() => {
       if (dadosClienteLink) atualizarDadosClientePelaPlanilha();
-    }, 15000);
+    }, 10000);
 
     function verificarMensalistaPorPlaca(placaRaw) {
       const p = String(placaRaw || '').trim().toUpperCase();
